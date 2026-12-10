@@ -15,6 +15,15 @@ jobs:
       - name: Build & Package with MinGW-w64
         shell: pwsh
         run: .\build.ps1 -Clean -Package
+      - name: Verify Outside-Developer Release Package Build
+        shell: pwsh
+        run: |
+          $tmp = Join-Path $env:RUNNER_TEMP "outside_dev_test"
+          Expand-Archive -Path dist/OpenMW_NativeLoader-win64.zip -DestinationPath $tmp -Force
+          Push-Location "$tmp/examples"
+          .\build_example.ps1
+          if (-not (Test-Path CustomPluginTemplate.dll)) { exit 1 }
+          Pop-Location
       - name: Upload Build Artifacts
         uses: actions/upload-artifact@v6
         with:

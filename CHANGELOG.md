@@ -1,3 +1,6 @@
+## v1.20.0 - 2026-12-10
+- Hardened examples/build_example.ps1 with MinGW-w64/SDK header checks and -InstallDir support, and added an automated clean-room release ZIP build verification step to .github/workflows/build.yml.
+
 ## v1.19.0 - 2026-12-10
 - Added automated SDK symbol & changelog verification gates to uild.ps1 -Package (checking all OpenMWPluginAPI C++ members and I.OpenMWNative Lua methods against API_REFERENCE.md), expanded API_REFERENCE.md with full reference tables, and added examples/build_example.ps1 starter script.
 
