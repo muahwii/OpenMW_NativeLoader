@@ -1,4 +1,7 @@
-﻿## v1.37.0
+﻿## v1.37.1
+- **Fix:** Added forward declaration for ReadLogTail above WriteDiagnosticSnapshot in src\OpenMW_NativeMonitor.cpp so snapshot export compiles cleanly under -Wall -Wextra -Werror.
+
+## v1.37.0
 - **GLOBAL Script SDK v5 Event Bus (global.lua):** Upgraded global.lua to ersion = 5 with pollPluginEvents(), automatic OpenMWNative_PluginEvent global event broadcasting in onUpdate, and OpenMWNative_SendCommand event handler support.
 
 ## v1.36.0
