@@ -82,16 +82,16 @@ static DWORD WINAPI OverlayThread(LPVOID) {
     wc.lpszClassName = "OpenMW_NativeOverlayClass";
     RegisterClassA(&wc);
 
-    g_ovWnd = CreateWindowExA(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+    g_ovWnd = CreateWindowExA(WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
         wc.lpszClassName, "OpenMW Native Overlay", WS_POPUP, 24, 24, 370, 92, nullptr, nullptr, wc.hInstance, nullptr);
-    SetLayeredWindowAttributes(g_ovWnd, 0, 215, LWA_ALPHA);
+    if (g_api && g_api->Log) g_api->Log("[OpenMW_Overlay] Created HUD HWND=0x%p", g_ovWnd);
 
     uint64_t lastPaint = 0;
     while (g_run.load()) {
         if (GetAsyncKeyState(VK_F7) & 1) g_visible.store(!g_visible.load());
         HWND fg = GetForegroundWindow(); DWORD fpid = 0; if (fg && fg != g_ovWnd) GetWindowThreadProcessId(fg, &fpid); HWND game = (fpid == GetCurrentProcessId()) ? fg : nullptr; bool show = g_visible.load() && (game != nullptr);
         if (show) {
-            SetWindowLongPtrA(g_ovWnd, GWLP_HWNDPARENT, (LONG_PTR)game); POINT pt{ g_ovPosX, g_ovPosY }; ClientToScreen(game, &pt);
+            DWORD gTid = GetWindowThreadProcessId(game, nullptr); AttachThreadInput(GetCurrentThreadId(), gTid, TRUE); SetWindowLongPtrA(g_ovWnd, GWLP_HWNDPARENT, (LONG_PTR)game); AttachThreadInput(GetCurrentThreadId(), gTid, FALSE); POINT pt{ g_ovPosX, g_ovPosY }; ClientToScreen(game, &pt);
             SetWindowPos(g_ovWnd, HWND_TOPMOST, pt.x, pt.y, 370, 92, SWP_NOACTIVATE | SWP_SHOWWINDOW);
             if (GetTickCount64() - lastPaint >= 33) { ShowWindow(g_ovWnd, SW_SHOWNOACTIVATE); InvalidateRect(g_ovWnd, nullptr, FALSE); UpdateWindow(g_ovWnd); lastPaint = GetTickCount64(); }
         } else {
