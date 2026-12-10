@@ -1,39 +1,57 @@
-# OpenMW_NativeLoader API Reference (v1.4.0-wip)
+# OpenMW_NativeLoader API Reference (v1.11.0)
 
-## 1. Lua Interface (`I.OpenMWNative`)
-Always guard calls so your mod works seamlessly even if `version.dll` is not installed:
+Build native Windows x64 C++20 plugins and two-way OpenMW-Lua integrations without modifying or recompiling `openmw.exe`.
+
+## 1. OpenMW-Lua Interface (`I.OpenMWNative`)
+
+Enable `OpenMW_NativeBridge` in Mod Organizer 2, then import `openmw.interfaces`. Always guard calls with `if I.OpenMWNative then` so your mod degrades gracefully if `version.dll` is not installed:
+
 ```lua
-if I.OpenMWNative then
-    I.OpenMWNative.setOverlayBanner("HELLO MORROWIND!", 2000)
-end
+local I = require("openmw.interfaces")
+
+return {
+    engineHandlers = {
+        onKeyPress = function(key)
+            if key.symbol == "h" and I.OpenMWNative and I.OpenMWNative.isLoaded() then
+                I.OpenMWNative.setOverlayBanner("HELLO FROM OPENMW-LUA!", 2000)
+                I.OpenMWNative.rumble(0.4, 0.4, 120)
+            end
+        end
+    }
+}
 ```
 
-### Telemetry & State
-- `I.OpenMWNative.version` (`number`): Bridge API version (`2`).
-- `I.OpenMWNative.isLoaded()` -> `boolean`: Returns `true` when `OpenMW_LuaBridge.dll` is active.
-- `I.OpenMWNative.getExeBase()` -> `string`: Hex base address of `openmw.exe` (e.g., `"0x7FF7C85F0000"`).
-- `I.OpenMWNative.getQpcMicros()` -> `number`: Hardware `QueryPerformanceCounter` timestamp in microseconds.
-- `I.OpenMWNative.getMouseVelocity()` -> `{ dx, dy, peakSpeed }`: High-rate Win32 cursor velocity (`px/s`).
-- `I.OpenMWNative.getState()` -> `table`: Raw key-value telemetry state table.
-
-### Audio, Input & Window Feedback
-- `I.OpenMWNative.beep(freqHz, durationMs)`: Plays non-blocking Win32 audio cue.
-- `I.OpenMWNative.playSoundFile(absPath, volume0to1)`: Polyphonic external WAV/MP3 playback via Windows MCI.
-- `I.OpenMWNative.isKeyDown(keyName)` -> `boolean`: Polls `"SHIFT"`, `"CTRL"`, `"ALT"`, `"MOUSE4"`, `"MOUSE5"`, `"F6"`, `"F7"`, `"F8"`, `"F10"`, `"F12"`.
-- `I.OpenMWNative.rumble(left0to1, right0to1, durationMs)`: XInput controller vibration.
-- `I.OpenMWNative.flashWindow()`: Flashes the OpenMW taskbar window.
-
-### Native Click-Through Overlay (`OpenMW_Overlay.dll`, `F11` Toggle)
-- `I.OpenMWNative.toggleOverlay()`: Toggles native Win32 HUD overlay visibility.
-- `I.OpenMWNative.setOverlayBanner(text, durationMs)`: Displays a temporary callout banner on the native overlay.
-- `I.OpenMWNative.setOverlayConfig(x, y, hexRgb)`: Moves overlay `(x, y)` inside client area and sets accent color (e.g., `"FF4A4A"`).
-
-### Clipboard, Sandboxed Disk I/O & Memory
-- `I.OpenMWNative.getClipboard()` / `I.OpenMWNative.setClipboard(text)`
-- `I.OpenMWNative.requestListFiles(subDir)` / `I.OpenMWNative.requestReadFile(relPath)` / `I.OpenMWNative.writeTextFile(relPath, text)` / `I.OpenMWNative.getIoResult()` (scoped strictly to `<OpenMW_Root>\OpenMW_UserData\`)
-- `I.OpenMWNative.parsePresetText(raw)` -> `table`: Parses `key=value` text into typed Lua booleans, numbers, and strings.
-- `I.OpenMWNative.requestReadBytes(rvaHex, len)` / `I.OpenMWNative.requestScan(aobPattern)`
+### Telemetry, Overlay HUD & Hardware APIs
+- `I.OpenMWNative.version` / `I.OpenMWNative.isLoaded()` / `I.OpenMWNative.getExeBase()` / `I.OpenMWNative.getQpcMicros()`
+- `I.OpenMWNative.getMouseVelocity()` -> `{ dx, dy, peakSpeed }` (`px/s`)
+- `I.OpenMWNative.getWindowMetrics()` -> `{ width, height, focused }` / `I.OpenMWNative.getSystemStats()` -> `{ ramMB, reloadCount }`
+- `I.OpenMWNative.toggleOverlay()` / `I.OpenMWNative.setOverlayBanner(text, ms)` / `I.OpenMWNative.setOverlayConfig(x, y, hexRgb)` (HUD hotkeys: **`F7`** toggle, **`F8`** 5 color themes, **`F9`** 4 corners; saved to `OpenMW_Plugins\overlay_config.ini`)
+- `I.OpenMWNative.beep(hz, ms)` / `I.OpenMWNative.playSoundFile(path, vol)` / `I.OpenMWNative.rumble(l, r, ms)` / `I.OpenMWNative.flashWindow()`
+- `I.OpenMWNative.isKeyDown(keyName)` / `I.OpenMWNative.getClipboard()` / `I.OpenMWNative.setClipboard(text)`
+- `I.OpenMWNative.requestListFiles(dir)` / `I.OpenMWNative.requestReadFile(path)` / `I.OpenMWNative.writeTextFile(path, text)` / `I.OpenMWNative.getIoResult()`
 - `I.OpenMWNative.reloadBridge()` / `I.OpenMWNative.reloadPlugins()`
 
-## 2. C++ Plugin SDK (`src/openmw_native_api.h`)
-Compile any `.cpp` with `x86_64-w64-mingw32-g++ -shared -O2 -std=c++17 MyPlugin.cpp -Isrc -o MyPlugin.dll -static` and drop it into `OpenMW_Plugins\`.
+## 2. Writing a Native C++20 Plugin (`src/openmw_native_api.h`)
+
+Drop any compiled DLL exporting `OpenMWPlugin_Init` and `OpenMWPlugin_Shutdown` into `OpenMW_Plugins\`. Plugins are shadow-copied on load and hot-reload live when recompiled.
+
+```cpp
+#include "openmw_native_api.h"
+
+static const OpenMWPluginAPI* g_api = nullptr;
+
+extern "C" __declspec(dllexport) bool OpenMWPlugin_Init(const OpenMWPluginAPI* api) {
+    g_api = api;
+    g_api->Log("[MyPlugin] Loaded at base=0x%llX", (unsigned long long)api->exeBase);
+    return true;
+}
+
+extern "C" __declspec(dllexport) void OpenMWPlugin_Shutdown() {
+    if (g_api) g_api->Log("[MyPlugin] Unloaded.");
+}
+```
+
+Compile with MinGW-w64:
+```powershell
+x86_64-w64-mingw32-g++ -O2 -shared -std=c++17 MyPlugin.cpp -Isrc -o OpenMW_Plugins\MyPlugin.dll -static-libgcc -static-libstdc++
+```
