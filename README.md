@@ -1,4 +1,4 @@
-# OpenMW_NativeLoader (v1.12.0)
+# OpenMW_NativeLoader (v1.13.0)
 
 Native x64 plugin loader (`version.dll` proxy), OpenMW-Lua bridge, and transparent overlay HUD for OpenMW on Windows.
 
@@ -6,7 +6,8 @@ Native x64 plugin loader (`version.dll` proxy), OpenMW-Lua bridge, and transpare
 - **`F7`**: Toggle overlay visibility.
 - **`F8`**: Cycle through 5 accent themes.
 - **`F9`**: Snap HUD across 4 screen corners.
-- Settings save automatically to `OpenMW_Plugins\overlay_config.ini`.
+- **`F10`**: Toggle compact Mini-HUD mode.
+- Settings and custom virtual-key hotkeys (`keyToggle`, `keyTheme`, `keyCorner`, `keyMini` in hex, e.g., `0x76`-`0x79`) save automatically to `OpenMW_Plugins\overlay_config.ini`.
 
 ## Quick Install
 1. Download `OpenMW_NativeLoader-win64.zip` from [GitHub Releases](https://github.com/muahwii/OpenMW_NativeLoader/releases/latest) (or build via `.\build.ps1`).
