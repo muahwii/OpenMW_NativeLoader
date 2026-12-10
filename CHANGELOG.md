@@ -1,4 +1,35 @@
+## v1.18.0 - 2026-12-10
+- Synced `CHANGELOG.md` and `API_REFERENCE.md` through `v1.18.0` (covering `overlay_config.ini` hotkeys, `sdk/openmw_native_api.h`, `SHA256SUMS.txt` verification, and `build.ps1` flags) and upgraded `.github/workflows/build.yml` actions off Node.js 20.
 
+## v1.17.1 - 2026-12-10
+- Added `-BumpVersion <X.Y.Z>` automation to `build.ps1` to update `src/version_info.rc`, `src/OpenMW_Overlay.cpp`, and `README.md` cleanly.
+
+## v1.16.1 - 2026-12-10
+- Fixed newline escape in `build.ps1` for clean GitHub Actions CI execution.
+
+## v1.16.0 - 2026-12-10
+- Added embedded Windows PE `FileVersion`/`ProductVersion` metadata via `src/version_info.rc` (`windres.exe`) and `-Package` ZIP release assembly in `build.ps1`.
+
+## v1.15.1 - 2026-12-10
+- Enforced `-Werror` alongside `-std=c++20 -Wall -Wextra` in `build.ps1` for zero-warning release builds.
+
+## v1.15.0 - 2026-12-10
+- Resolved all `-Wall -Wextra` compiler warnings at source across `version.cpp`, `OpenMW_LuaBridge.cpp`, and `OpenMW_Overlay.cpp`.
+
+## v1.14.0 - 2026-12-10
+- Upgraded build pipeline to strict C++20 (`-std=c++20`), added `-Deploy` flag for simultaneous OpenMW + MO2 deployment, generated `dist/SHA256SUMS.txt`, and bundled `sdk/openmw_native_api.h` in release packages.
+
+## v1.13.1 - 2026-12-10
+- Fixed default `VK_F7`–`VK_F10` (`0x76`–`0x79`) virtual-key initializers in `OpenMW_Overlay.cpp`.
+
+## v1.13.0 - 2026-12-10
+- Added customizable virtual-key hotkey remapping (`keyToggle`, `keyTheme`, `keyCorner`, `keyMini`) to `OpenMW_Plugins/overlay_config.ini`.
+
+## v1.12.0 - 2026-12-10
+- Added `F10` compact Mini-HUD toggle (`mini=0|1`) and live process RAM readout (`ramMB`) to `OpenMW_Overlay.dll`.
+
+## v1.11.1 - v1.11.3 - 2026-12-10
+- Added GitHub release badge, `releases/latest` links, and HUD hotkey guide to `README.md`.
 ## v1.8.0 - 2026-12-10
 - Switched to HWND_TOPMOST UpdateLayeredWindow HUD (OpenMW_Overlay.dll) anchored to OpenMW's main window with live DWM (dwmapi.dll) FPS/frame-time telemetry, F7 toggle, and uild_and_test.ps1 automation.
 
