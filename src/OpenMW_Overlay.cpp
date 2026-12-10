@@ -25,7 +25,7 @@ static HWND FindOpenMWWindow() {
     return best;
 }
 
-static int g_lastOvTog = -1, g_ovPosX = 18, g_ovPosY = 18; static COLORREF g_accent = g_accent; static void ParseShared(char* baseOut, double& peakSpd, uint64_t& qpcUs, int& reloads, char* bannerOut) {
+static int g_lastOvTog = -1, g_ovPosX = 18, g_ovPosY = 18; static COLORREF g_accent = g_accent; static void ParseFrame(double& fpsOut, double& msOut) { HANDLE hf = OpenFileMappingA(FILE_MAP_READ, FALSE, "Local\\OpenMW_EngineFrame"); if (!hf) return; if (const char* p = (const char*)MapViewOfFile(hf, FILE_MAP_READ, 0, 0, 512)) { if (const char* s = strstr(p, "realFps=")) fpsOut = atof(s + 8); if (const char* s = strstr(p, "frameMs=")) msOut = atof(s + 8); UnmapViewOfFile(p); } CloseHandle(hf); } static void ParseShared(char* baseOut, double& peakSpd, uint64_t& qpcUs, int& reloads, char* bannerOut) {
     HANDLE hm = OpenFileMappingA(FILE_MAP_READ, FALSE, "Local\\OpenMW_NativeBridge");
     if (!hm) return;
     const char* p = (const char*)MapViewOfFile(hm, FILE_MAP_READ, 0, 0, 4096);
@@ -49,7 +49,7 @@ static LRESULT CALLBACK OvProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         SelectObject(hdc, pen); SelectObject(hdc, GetStockObject(NULL_BRUSH));
         Rectangle(hdc, 0, 0, rc.right, rc.bottom); DeleteObject(pen);
 
-        char baseStr[32] = "0x0", banner[96] = {0}; double spd = 0.0; uint64_t qpc = 0; int rel = 0; ParseShared(baseStr, spd, qpc, rel, banner);
+        char baseStr[32] = "0x0", banner[96] = {0}; double spd = 0.0, fps = 0.0, fms = 0.0; uint64_t qpc = 0; int rel = 0; ParseShared(baseStr, spd, qpc, rel, banner); ParseFrame(fps, fms);
 
         SetBkMode(hdc, TRANSPARENT);
         HFONT fnt = CreateFontA(15, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE, ANSI_CHARSET, 0, 0, CLEARTYPE_QUALITY, FIXED_PITCH, "Consolas");
@@ -58,7 +58,7 @@ static LRESULT CALLBACK OvProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         TextOutA(hdc, 10, 8, "OpenMW_NativeLoader v0.9-wip [F11 Toggle]", 41);
 
         char line1[128], line2[128];
-        snprintf(line1, sizeof(line1), "Base: %s | Reloads: %d | QPC: %llu us", baseStr, rel, (unsigned long long)(qpc % 10000000ULL));
+        snprintf(line1, sizeof(line1), "FPS: %.1f (%.2fms) | Base: %s | Rel: %d", fps, fms, baseStr, rel);
         snprintf(line2, sizeof(line2), "Flick Vel: %6.0f px/s", spd);
         SetTextColor(hdc, RGB(220, 230, 240));
         TextOutA(hdc, 10, 28, line1, (int)strlen(line1));
