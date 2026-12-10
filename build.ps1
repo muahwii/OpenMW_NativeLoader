@@ -1,14 +1,26 @@
-param([switch]$Deploy, [switch]$Clean)
+param([switch]$Deploy, [switch]$Clean, [switch]$Package)
 if ($Clean -and (Test-Path dist)) { Remove-Item dist -Recurse -Force }
 New-Item -ItemType Directory -Path dist\examples -Force | Out-Null
-$flags = @("-O2", "-shared", "-std=c++20", "-Wall", "-Wextra", "-Werror", "-Isrc", "-static-libgcc", "-static-libstdc++")
-& x86_64-w64-mingw32-g++ @flags src\version.cpp src\version.def -o dist\version.dll; if ($LASTEXITCODE -ne 0) { exit 1 }
-& x86_64-w64-mingw32-g++ @flags src\OpenMW_LuaBridge.cpp -o dist\OpenMW_LuaBridge.dll -lxinput -lwinmm; if ($LASTEXITCODE -ne 0) { exit 1 }
-& x86_64-w64-mingw32-g++ @flags src\OpenMW_Overlay.cpp -o dist\OpenMW_Overlay.dll -lgdi32 -luser32 -ldwmapi; if ($LASTEXITCODE -ne 0) { exit 1 }
+$res = @(); if (Get-Command windres -ErrorAction SilentlyContinue) { & windres src\version_info.rc -O coff -o dist\version_info.res; if ($LASTEXITCODE -eq 0) { $res = @("dist\version_info.res") } }`r`n$flags = @("-O2", "-shared", "-std=c++20", "-Wall", "-Wextra", "-Werror", "-Isrc", "-static-libgcc", "-static-libstdc++")
+& x86_64-w64-mingw32-g++ @flags src\version.cpp src\version.def @res -o dist\version.dll; if ($LASTEXITCODE -ne 0) { exit 1 }
+& x86_64-w64-mingw32-g++ @flags src\OpenMW_LuaBridge.cpp @res -o dist\OpenMW_LuaBridge.dll -lxinput -lwinmm; if ($LASTEXITCODE -ne 0) { exit 1 }
+& x86_64-w64-mingw32-g++ @flags src\OpenMW_Overlay.cpp @res -o dist\OpenMW_Overlay.dll -lgdi32 -luser32 -ldwmapi; if ($LASTEXITCODE -ne 0) { exit 1 }
 if (Test-Path "examples\OpenMW_NativeExt.cpp") {
     & x86_64-w64-mingw32-g++ @flags examples\OpenMW_NativeExt.cpp third_party\minhook\src\*.c third_party\minhook\src\hde\*.c -Ithird_party\minhook\include -o dist\examples\OpenMW_NativeExt.dll; if ($LASTEXITCODE -ne 0) { exit 1 }
 }
 Get-ChildItem dist -Recurse -Filter *.dll | ForEach-Object { $h=(Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(); "$h  $($_.Name) ($($_.Length) B)" } | Tee-Object -FilePath dist\SHA256SUMS.txt
+if ($Package) {
+    if (Test-Path dist\pkg) { Remove-Item dist\pkg -Recurse -Force }
+    New-Item -ItemType Directory -Path dist\pkg\OpenMW_Plugins, dist\pkg\sdk, dist\pkg\examples -Force | Out-Null
+    Copy-Item dist\version.dll, dist\SHA256SUMS.txt, README.md, API_REFERENCE.md, LICENSE dist\pkg\
+    Copy-Item src\openmw_native_api.h dist\pkg\sdk\
+    Copy-Item dist\OpenMW_LuaBridge.dll, dist\OpenMW_Overlay.dll dist\pkg\OpenMW_Plugins\
+    Copy-Item lua_mod dist\pkg\ -Recurse
+    Copy-Item examples\* dist\pkg\examples\ -Recurse
+    if (Test-Path dist\examples\*.dll) { Copy-Item dist\examples\*.dll dist\pkg\examples\ }
+    Compress-Archive -Path dist\pkg\* -DestinationPath dist\OpenMW_NativeLoader-win64.zip -Force
+    Write-Host "Packaged dist\OpenMW_NativeLoader-win64.zip"
+}
 if ($Deploy) {
     foreach ($root in @("C:\OpenMW 0.51.0", "C:\Morrowind Remastered\mods\OpenMW\OpenMW")) {
         if (Test-Path $root) {
