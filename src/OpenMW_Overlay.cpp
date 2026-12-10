@@ -55,7 +55,7 @@ static LRESULT CALLBACK OvProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         HFONT fnt = CreateFontA(15, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE, ANSI_CHARSET, 0, 0, CLEARTYPE_QUALITY, FIXED_PITCH, "Consolas");
         HFONT oldF = (HFONT)SelectObject(hdc, fnt);
         SetTextColor(hdc, g_accent);
-        TextOutA(hdc, 10, 8, "OpenMW_NativeLoader v0.9-wip [F11 Toggle]", 41);
+        TextOutA(hdc, 10, 8, "OpenMW_NativeLoader v0.9-wip [F10 Toggle]", 41);
 
         char line1[128], line2[128];
         snprintf(line1, sizeof(line1), "FPS: %.1f (%.2fms) | Base: %s | Rel: %d", fps, fms, baseStr, rel);
@@ -88,7 +88,7 @@ static DWORD WINAPI OverlayThread(LPVOID) {
 
     uint64_t lastPaint = 0;
     while (g_run.load()) {
-        if (GetAsyncKeyState(VK_F11) & 1) g_visible.store(!g_visible.load());
+        if (GetAsyncKeyState(VK_F10) & 1) g_visible.store(!g_visible.load());
         HWND game = FindOpenMWWindow();
         bool show = g_visible.load() && game && (GetForegroundWindow() == game);
         if (show) {
