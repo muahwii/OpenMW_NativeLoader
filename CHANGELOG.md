@@ -1,3 +1,6 @@
+ï»¿## v1.26.0
+- **Live PluginState & PluginCmd Inspector (OpenMW_NativeMonitor.exe):** Added 3 interactive CLI views ([1] Overview, [2] aligned Local\OpenMW_PluginState key-value table with [S]/[X] live filtering and byte-quota usage, [3] loaded OpenMW_Plugins\*.dll inventory + timestamped Local\OpenMW_PluginCmd history), [O] overlay toggle, and [P] interactive PLGCMD|<channel>|<payload> dispatcher.
+
 ## v1.25.0 - 2026-12-10
 - Polished OpenMW_NativeMonitor.exe with clean initial console clearing, automatic screen reset when output shrinks, and live openmw.exe process tracking to cleanly release and re-attach shared memory handles across OpenMW restarts.
 
@@ -41,7 +44,7 @@
 - Upgraded build pipeline to strict C++20 (`-std=c++20`), added `-Deploy` flag for simultaneous OpenMW + MO2 deployment, generated `dist/SHA256SUMS.txt`, and bundled `sdk/openmw_native_api.h` in release packages.
 
 ## v1.13.1 - 2026-12-10
-- Fixed default `VK_F7`–`VK_F10` (`0x76`–`0x79`) virtual-key initializers in `OpenMW_Overlay.cpp`.
+- Fixed default `VK_F7`â€“`VK_F10` (`0x76`â€“`0x79`) virtual-key initializers in `OpenMW_Overlay.cpp`.
 
 ## v1.13.0 - 2026-12-10
 - Added customizable virtual-key hotkey remapping (`keyToggle`, `keyTheme`, `keyCorner`, `keyMini`) to `OpenMW_Plugins/overlay_config.ini`.

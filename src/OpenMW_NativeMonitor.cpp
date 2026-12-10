@@ -5,6 +5,8 @@
 #include <cstdio>
 #include <cstring>
 #include <cstdint>
+#include <string>
+#include <vector>
 
 static bool IsOpenMWRunning() {
     HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
@@ -23,7 +25,7 @@ static bool IsOpenMWRunning() {
 static void SendExtCmd(uint32_t& seq, const char* cmd) {
     HANDLE hc = OpenFileMappingA(FILE_MAP_WRITE, FALSE, "Local\\OpenMW_NativeCmd");
     if (!hc) return;
-    if (char* pc = (char*)MapViewOfFile(hc, FILE_MAP_WRITE, 0, 0, 1024)) {
+    if (char* pc = static_cast<char*>(MapViewOfFile(hc, FILE_MAP_WRITE, 0, 0, 1024))) {
         snprintf(pc, 1024, "%u:%s", ++seq, cmd);
         UnmapViewOfFile(pc);
     }
@@ -38,87 +40,156 @@ static void CloseShm(HANDLE& hMap, const char*& pView) {
 static void ReadShm(HANDLE& hMap, const char*& pView, const char* name, size_t sz, char* out, size_t outSz) {
     if (!hMap) {
         hMap = OpenFileMappingA(FILE_MAP_READ, FALSE, name);
-        if (hMap) pView = (const char*)MapViewOfFile(hMap, FILE_MAP_READ, 0, 0, sz);
+        if (hMap) pView = static_cast<const char*>(MapViewOfFile(hMap, FILE_MAP_READ, 0, 0, sz));
     }
-    if (pView) {
-        memcpy(out, pView, outSz - 1);
-        out[outSz - 1] = 0;
-    } else {
-        out[0] = 0;
+    if (pView) { memcpy(out, pView, outSz - 1); out[outSz - 1] = 0; }
+    else { out[0] = 0; }
+}
+static std::vector<std::pair<std::string, std::string>> ParseKV(const char* raw, const std::string& filter) {
+    std::vector<std::pair<std::string, std::string>> rows;
+    if (!raw || !raw[0]) return rows;
+    std::string text(raw);
+    size_t pos = 0;
+    while (pos < text.size()) {
+        size_t nl = text.find('\n', pos);
+        std::string line = (nl == std::string::npos) ? text.substr(pos) : text.substr(pos, nl - pos);
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        size_t eq = line.find('=');
+        if (eq != std::string::npos && eq > 0) {
+            std::string k = line.substr(0, eq), v = line.substr(eq + 1);
+            if (filter.empty() || k.find(filter) != std::string::npos || v.find(filter) != std::string::npos)
+                rows.emplace_back(k, v);
+        }
+        if (nl == std::string::npos) break;
+        pos = nl + 1;
     }
+    return rows;
 }
 
+static std::string ListLoadedPlugins() {
+    WIN32_FIND_DATAA fd{};
+    HANDLE hFind = FindFirstFileA("OpenMW_Plugins\\*.dll", &fd);
+    if (hFind == INVALID_HANDLE_VALUE) return "  (OpenMW_Plugins\\*.dll not found in current folder)\n";
+    std::string out;
+    do {
+        if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
+            char line[256]{};
+            snprintf(line, sizeof(line), "  - %-28s (%llu KB)\n",
+                fd.cFileName, static_cast<unsigned long long>((fd.nFileSizeLow + 1023ULL) / 1024ULL));
+            out += line;
+        }
+    } while (FindNextFileA(hFind, &fd));
+    FindClose(hFind);
+    return out.empty() ? "  (none)\n" : out;
+}
+
+static std::string PromptInput(HANDLE hOut, const char* prompt) {
+    CONSOLE_CURSOR_INFO vis{ 20, TRUE }; SetConsoleCursorInfo(hOut, &vis);
+    printf("\n%s", prompt); fflush(stdout);
+    char buf[256]{};
+    if (fgets(buf, sizeof(buf), stdin)) {
+        size_t len = strlen(buf);
+        while (len > 0 && (buf[len - 1] == '\n' || buf[len - 1] == '\r')) buf[--len] = 0;
+    }
+    CONSOLE_CURSOR_INFO hid{ 1, FALSE }; SetConsoleCursorInfo(hOut, &hid);
+    return std::string(buf);
+}
 int main() {
-    SetConsoleTitleA("OpenMW_NativeLoader v1.25.0 - Shared Memory Monitor");
+    SetConsoleTitleA("OpenMW_NativeLoader v1.26.0 - Live Inspector & Monitor");
     HANDLE hOut = GetStdHandle(STD_OUTPUT_HANDLE);
     CONSOLE_CURSOR_INFO ci{ 1, FALSE }; SetConsoleCursorInfo(hOut, &ci);
     system("cls");
-
     HANDLE hBridge = nullptr, hState = nullptr, hCmd = nullptr;
     const char *pBridge = nullptr, *pState = nullptr, *pCmd = nullptr;
-    char curB[4096]{}, curS[4096]{}, curC[1024]{}, lastC[1024]{}, prevFrame[9600]{};
+    char curB[4096]{}, curS[4096]{}, curC[1024]{}, lastC[1024]{}, prevFrame[12288]{};
     uint32_t seq = 100, cmdCount = 0;
+    int viewMode = 1;
     bool wasAlive = false;
+    std::string kvFilter;
+    std::vector<std::string> cmdHistory;
 
     while (true) {
         bool alive = IsOpenMWRunning();
         if (!alive && (wasAlive || hBridge || hState || hCmd)) {
-            CloseShm(hBridge, pBridge);
-            CloseShm(hState, pState);
-            CloseShm(hCmd, pCmd);
-            lastC[0] = 0; cmdCount = 0;
+            CloseShm(hBridge, pBridge); CloseShm(hState, pState); CloseShm(hCmd, pCmd);
+            lastC[0] = 0; cmdCount = 0; cmdHistory.clear();
         }
         wasAlive = alive;
-
         if (alive) {
             ReadShm(hBridge, pBridge, "Local\\OpenMW_NativeBridge", 4096, curB, sizeof(curB));
             ReadShm(hState, pState, "Local\\OpenMW_PluginState", 4096, curS, sizeof(curS));
             ReadShm(hCmd, pCmd, "Local\\OpenMW_PluginCmd", 1024, curC, sizeof(curC));
-        } else {
-            curB[0] = 0; curS[0] = 0; curC[0] = 0;
-        }
+        } else { curB[0] = 0; curS[0] = 0; curC[0] = 0; }
 
         if (curC[0] && strcmp(curC, lastC) != 0) {
             if (lastC[0] != 0) cmdCount++;
             strcpy(lastC, curC);
+            SYSTEMTIME st{}; GetLocalTime(&st);
+            char entry[1100]{};
+            snprintf(entry, sizeof(entry), "[%02u:%02u:%02u] %s", st.wHour, st.wMinute, st.wSecond, curC);
+            cmdHistory.emplace_back(entry);
+            if (cmdHistory.size() > 8) cmdHistory.erase(cmdHistory.begin());
         }
 
         if (_kbhit()) {
             int ch = _getch();
-            if (ch == 'b' || ch == 'B') SendExtCmd(seq, "BEEP|800|80");
+            if (ch == '1' || ch == '2' || ch == '3') { viewMode = ch - '0'; system("cls"); prevFrame[0] = 0; }
+            else if (ch == 'b' || ch == 'B') SendExtCmd(seq, "BEEP|800|80");
             else if (ch == 'r' || ch == 'R') SendExtCmd(seq, "RELOAD_DLLS");
             else if (ch == 'f' || ch == 'F') SendExtCmd(seq, "FLASH");
+            else if (ch == 'o' || ch == 'O') SendExtCmd(seq, "OVERLAY_TOGGLE");
+            else if (ch == 's' || ch == 'S') { kvFilter = PromptInput(hOut, "Filter PluginState KV (blank = all): "); system("cls"); prevFrame[0] = 0; }
+            else if (ch == 'x' || ch == 'X') { kvFilter.clear(); system("cls"); prevFrame[0] = 0; }
+            else if (ch == 'p' || ch == 'P') {
+                std::string chan = PromptInput(hOut, "PLGCMD Channel: ");
+                if (!chan.empty()) { std::string pay = PromptInput(hOut, "PLGCMD Payload: "); SendExtCmd(seq, ("PLGCMD|" + chan + "|" + pay).c_str()); }
+                system("cls"); prevFrame[0] = 0;
+            }
             else if (ch == 'c' || ch == 'C') { system("cls"); prevFrame[0] = 0; }
             else if (ch == 'q' || ch == 'Q') break;
         }
 
-        char frame[9600]{};
-        snprintf(frame, sizeof(frame),
-            "=== OpenMW_NativeLoader v1.25.0 Shared Memory Monitor ===\n\n"
-            "[Bridge State] (%s)\n%s\n"
-            "------------------------------------------------------------\n"
-            "[Plugin State (Local\\OpenMW_PluginState)]\n%s\n"
-            "------------------------------------------------------------\n"
-            "[Plugin Cmds: %u] Last: %s\n"
-            "------------------------------------------------------------\n"
-            "Hotkeys: [B] Beep  [R] Reload DLLs  [F] Flash  [C] Clear  [Q] Quit   \n",
-            alive ? "CONNECTED" : "WAITING FOR OPENMW.EXE",
-            curB[0] ? curB : "(waiting for Local\\OpenMW_NativeBridge...)",
-            curS[0] ? curS : "(none)",
-            cmdCount,
-            curC[0] ? curC : "(none)");
+        auto kvRows = ParseKV(curS, viewMode == 2 ? kvFilter : "");
+        std::string body;
+        if (viewMode == 1) {
+            body += "[Bridge Telemetry]\n"; body += curB[0] ? curB : "(waiting for Local\\OpenMW_NativeBridge...)\n";
+            char kvHdr[128]{}; snprintf(kvHdr, sizeof(kvHdr), "\n------------------------------------------------------------\n[Plugin State] (%zu active keys | %zu / 4096 B)\n", kvRows.size(), strlen(curS));
+            body += kvHdr; body += curS[0] ? curS : "(none)\n";
+            char cmdHdr[1200]{}; snprintf(cmdHdr, sizeof(cmdHdr), "------------------------------------------------------------\n[Plugin Cmd Bus: %u] Last: %s\n", cmdCount, curC[0] ? curC : "(none)");
+            body += cmdHdr;
+        } else if (viewMode == 2) {
+            char hdr[192]{}; snprintf(hdr, sizeof(hdr), "[PluginState KV Inspector] Keys: %zu | Used: %zu / 4096 B | Filter: %s\n\n", kvRows.size(), strlen(curS), kvFilter.empty() ? "(none)" : kvFilter.c_str());
+            body += hdr;
+            if (kvRows.empty()) body += "  (no matching key=value entries in Local\\OpenMW_PluginState)\n";
+            else {
+                body += "  KEY                              VALUE\n  -------------------------------- ----------------------------------------\n";
+                for (const auto& kv : kvRows) { char row[512]{}; snprintf(row, sizeof(row), "  %-32s %s\n", kv.first.c_str(), kv.second.c_str()); body += row; }
+            }
+        } else {
+            body += "[Loaded Native Plugins (OpenMW_Plugins\\)]\n" + ListLoadedPlugins();
+            char busHdr[128]{}; snprintf(busHdr, sizeof(busHdr), "\n------------------------------------------------------------\n[Local\\OpenMW_PluginCmd History] (Total: %u)\n", cmdCount);
+            body += busHdr;
+            if (cmdHistory.empty()) body += "  (no commands observed yet - press [P] to dispatch PLGCMD)\n";
+            else for (const auto& h : cmdHistory) body += "  " + h + "\n";
+        }
 
+        char frame[12288]{};
+        snprintf(frame, sizeof(frame),
+            "=== OpenMW_NativeLoader v1.26.0 Inspector [%s] ===\n"
+            "Views: [1] Overview   [2] PluginState KV   [3] Plugins & CmdBus   (Active: [%d])\n"
+            "========================================================================\n%s"
+            "========================================================================\n"
+            "Actions: [B] Beep  [R] Reload  [F] Flash  [O] Overlay  [P] Send PLGCMD\n"
+            "Table:   [S] Filter KV   [X] Clear Filter   [C] Redraw   [Q] Quit\n",
+            alive ? "CONNECTED" : "WAITING FOR OPENMW.EXE", viewMode, body.c_str());
         if (strcmp(frame, prevFrame) != 0) {
             if (strlen(frame) < strlen(prevFrame)) system("cls");
             strcpy(prevFrame, frame);
             COORD pos{ 0, 0 }; SetConsoleCursorPosition(hOut, pos);
-            fwrite(frame, 1, strlen(frame), stdout);
-            fflush(stdout);
+            fwrite(frame, 1, strlen(frame), stdout); fflush(stdout);
         }
         Sleep(16);
     }
-    CloseShm(hBridge, pBridge);
-    CloseShm(hState, pState);
-    CloseShm(hCmd, pCmd);
+    CloseShm(hBridge, pBridge); CloseShm(hState, pState); CloseShm(hCmd, pCmd);
     return 0;
 }
