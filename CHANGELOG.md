@@ -1,4 +1,7 @@
-﻿## v1.37.1
+﻿## v1.37.2
+- **Fix:** Implemented ReadLogTail() in src\OpenMW_NativeMonitor.cpp to stream the trailing lines of OpenMW_NativeLoader.log into OpenMW_Monitor_Snapshot.txt and removed stray core.py artifacts.
+
+## v1.37.1
 - **Fix:** Added forward declaration for ReadLogTail above WriteDiagnosticSnapshot in src\OpenMW_NativeMonitor.cpp so snapshot export compiles cleanly under -Wall -Wextra -Werror.
 
 ## v1.37.0

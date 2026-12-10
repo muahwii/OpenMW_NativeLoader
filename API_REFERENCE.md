@@ -1,4 +1,4 @@
-# OpenMW_NativeLoader API Reference (v1.37.1)
+# OpenMW_NativeLoader API Reference (v1.37.2)
 
 Build native Windows x64 C++20 plugins and two-way OpenMW-Lua integrations without modifying or recompiling `openmw.exe`.
 

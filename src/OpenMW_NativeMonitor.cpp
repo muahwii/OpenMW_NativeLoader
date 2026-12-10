@@ -83,7 +83,32 @@ static std::string ListLoadedPlugins() {
     return out.empty() ? "  (none)\n" : out;
 }
 
-static std::string ReadLogTail(const std::string& filter);
+static std::string ReadLogTail(const std::string& filter) {
+    FILE* lf = fopen("OpenMW_NativeLoader.log", "rb");
+    if (!lf) return "(no OpenMW_NativeLoader.log)\n";
+    fseek(lf, 0, SEEK_END);
+    long sz = ftell(lf);
+    long start = sz > 4096 ? sz - 4096 : 0;
+    fseek(lf, start, SEEK_SET);
+    std::string buf((size_t)(sz - start), '\0');
+    size_t n = fread(buf.data(), 1, buf.size(), lf);
+    fclose(lf);
+    buf.resize(n);
+    std::vector<std::string> lines;
+    size_t pos = 0;
+    while (pos < buf.size()) {
+        size_t nl = buf.find('\n', pos);
+        std::string line = (nl == std::string::npos) ? buf.substr(pos) : buf.substr(pos, nl - pos);
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (!line.empty() && (filter.empty() || line.find(filter) != std::string::npos)) lines.push_back(line);
+        if (nl == std::string::npos) break;
+        pos = nl + 1;
+    }
+    std::string out;
+    size_t begin = lines.size() > 25 ? lines.size() - 25 : 0;
+    for (size_t i = begin; i < lines.size(); ++i) out += lines[i] + "\n";
+    return out.empty() ? "(no matching log entries)\n" : out;
+}
 static void WriteDiagnosticSnapshot(bool alive, const char* b, const char* s, const char* c, const char* e, const std::vector<std::string>& hist) {
     FILE* f = fopen("OpenMW_Monitor_Snapshot.txt", "wb");
     if (!f) return;
@@ -115,7 +140,7 @@ static std::string PromptInput(HANDLE hOut, const char* prompt) {
     return std::string(buf);
 }
 int main() {
-    SetConsoleTitleA("OpenMW_NativeLoader v1.37.1 - Live Inspector & Monitor");
+    SetConsoleTitleA("OpenMW_NativeLoader v1.37.2 - Live Inspector & Monitor");
     HANDLE hOut = GetStdHandle(STD_OUTPUT_HANDLE);
     CONSOLE_CURSOR_INFO ci{ 1, FALSE }; SetConsoleCursorInfo(hOut, &ci);
     system("cls");
@@ -219,7 +244,7 @@ int main() {
 
         char frame[16384]{};
         snprintf(frame, sizeof(frame),
-            "=== OpenMW_NativeLoader v1.37.1 Inspector [%s] ===\n"
+            "=== OpenMW_NativeLoader v1.37.2 Inspector [%s] ===\n"
             "Views: [1] Overview  [2] PluginState KV  [3] Plugins & CmdBus  [4] Event Ring  (Active: [%d])\n"
             "========================================================================\n%s"
             "========================================================================\n"
