@@ -1,3 +1,6 @@
+## v1.25.0 - 2026-12-10
+- Polished OpenMW_NativeMonitor.exe with clean initial console clearing, automatic screen reset when output shrinks, and live openmw.exe process tracking to cleanly release and re-attach shared memory handles across OpenMW restarts.
+
 ## v1.24.0 - 2026-12-10
 - Upgraded OpenMW_NativeMonitor.exe to v1.24.0 to monitor Local\OpenMW_PluginState and Local\OpenMW_PluginCmd live traffic alongside Local\OpenMW_NativeBridge, added [C] clear and [Q] quit hotkeys, and integrated OpenMW_NativeMonitor.exe into build.ps1 compilation, SHA256SUMS.txt, release packaging, and local deployment.
 
