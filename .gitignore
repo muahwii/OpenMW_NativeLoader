@@ -1,0 +1,6 @@
+dist/*.dll
+dist/*.exp
+dist/*.lib
+*.log
+native_state.lua
+.vs/

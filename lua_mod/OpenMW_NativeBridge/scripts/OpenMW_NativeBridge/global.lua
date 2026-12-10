@@ -1,0 +1,23 @@
+local vfs = require('openmw.vfs')
+local function cmd(c) print("__OMWSE__:" .. c) end
+local function st()
+    if not vfs.fileExists("native_state.lua") then return { loaded = false } end
+    local f = vfs.open("native_state.lua"); if not f then return { loaded = false } end
+    local t = f:read("*a"); f:close()
+    local fn = loadstring(t); local ok, res = pcall(fn or function() end)
+    return (ok and type(res) == "table") and res or { loaded = false }
+end
+local api = {
+    version = 2,
+    isLoaded = function() return st().loaded == true end,
+    getState = st,
+    getClipboard = function() return st().clipboard or "" end,
+    getExeBase = function() return st().exeBase or "0x0" end,
+    setClipboard = function(t) if type(t) == "string" then cmd("CLIP|" .. t:gsub("[\r\n]", " ")) end end,
+    beep = function(f, ms) cmd(string.format("BEEP|%d|%d", f or 650, ms or 60)) end,
+    flashWindow = function() cmd("FLASH") end,
+    requestReadBytes = function(rva, len) cmd(string.format("READMEM|%s|%d", tostring(rva), len or 4)) end,
+    requestScan = function(pat) cmd("SCAN|" .. tostring(pat)) end,
+    reloadBridge = function() cmd("RELOAD") end
+}
+return { interfaceName="OpenMWNative", interface=api, engineHandlers={ onInit=function() cmd("SYNC") end } }

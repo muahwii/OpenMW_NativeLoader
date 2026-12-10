@@ -1,0 +1,122 @@
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <mmsystem.h>
+#include <cstdio>
+#include <string>
+#include <thread>
+#include <atomic>
+#include <shlobj.h>
+#include "openmw_native_api.h"
+
+static const OpenMWPluginAPI* g_api = nullptr;
+static std::atomic<bool> g_run{false};
+static std::thread g_th;
+static int g_reloads = 0;
+static std::string g_mem, g_scan = "0x0";
+static const char* STATE = "C:\\Morrowind Remastered\\mods\\OpenMW_NativeBridge\\native_state.lua";
+
+static std::string Esc(const std::string& s) {
+    std::string o;
+    for (unsigned char c : s) {
+        if (c == '\\') o += "\\\\"; else if (c == '"') o += "\\\"";
+        else if (c == '\n') o += "\\n"; else if (c >= 32) o += (char)c;
+    }
+    return o;
+}
+
+static std::string GetClip() {
+    std::string s;
+    if (OpenClipboard(nullptr)) {
+        if (HANDLE h = GetClipboardData(CF_TEXT)) {
+            if (char* p = (char*)GlobalLock(h)) { s = p; GlobalUnlock(h); }
+        }
+        CloseClipboard();
+    }
+    return s;
+}
+
+static void SetClip(const std::string& s) {
+    if (!OpenClipboard(nullptr)) return;
+    EmptyClipboard();
+    if (HGLOBAL h = GlobalAlloc(GMEM_MOVEABLE, s.size() + 1)) {
+        memcpy(GlobalLock(h), s.c_str(), s.size() + 1);
+        GlobalUnlock(h);
+        SetClipboardData(CF_TEXT, h);
+    }
+    CloseClipboard();
+}
+
+static void WriteState() {
+    char b[4096];
+    snprintf(b, sizeof(b), "return{loaded=true,apiVersion=2,exeBase=\"0x%llX\",reloadCount=%d,clipboard=\"%s\",lastMem=\"%s\",lastScan=\"%s\"}\n",
+        (unsigned long long)(g_api ? g_api->exeBase : 0), g_reloads, Esc(GetClip()).c_str(), Esc(g_mem).c_str(), Esc(g_scan).c_str());
+    HANDLE h = CreateFileA(STATE, GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, 0, nullptr);
+    if (h != INVALID_HANDLE_VALUE) { DWORD w; WriteFile(h, b, (DWORD)strlen(b), &w, nullptr); CloseHandle(h); }
+}
+
+static std::string ReadMem(uintptr_t rva, size_t n) {
+    if (!g_api || !g_api->exeBase || !n || n > 64 || rva + n > g_api->exeSize) return "ERR_OOB";
+    const uint8_t* a = (const uint8_t*)(g_api->exeBase + rva);
+    MEMORY_BASIC_INFORMATION m{};
+    if (!VirtualQuery(a, &m, sizeof(m)) || m.State != MEM_COMMIT || (m.Protect & PAGE_NOACCESS)) return "ERR_PROT";
+    std::string h; char t[4];
+    for (size_t i = 0; i < n; ++i) { snprintf(t, 4, i ? " %02X" : "%02X", a[i]); h += t; }
+    return h;
+}
+
+static void Exec(const std::string& c) {
+    if (c.rfind("CLIP|", 0) == 0) { SetClip(c.substr(5)); WriteState(); }
+    else if (c == "SYNC") WriteState();
+    else if (c == "RELOAD") { g_reloads++; WriteState(); }
+    else if (c == "FLASH") { if (HWND w = GetForegroundWindow()) FlashWindow(w, TRUE); }
+    else if (c.rfind("BEEP|", 0) == 0) {
+        int f = 650, ms = 60;
+        if (sscanf(c.c_str() + 5, "%d|%d", &f, &ms) >= 1) std::thread([f, ms]() { PlaySoundA("SystemAsterisk", NULL, SND_ALIAS | SND_ASYNC); }).detach();
+    } else if (c.rfind("READMEM|", 0) == 0) {
+        unsigned long long r = 0; size_t n = 4;
+        if (sscanf(c.c_str() + 8, "%llx|%zu", &r, &n) >= 1) { g_mem = ReadMem((uintptr_t)r, n); WriteState(); }
+    } else if (c.rfind("SCAN|", 0) == 0 && g_api && g_api->FindPattern) {
+        char hx[32]; snprintf(hx, 32, "0x%llX", (unsigned long long)g_api->FindPattern(c.substr(5).c_str()));
+        g_scan = hx; WriteState();
+    }
+}
+
+static void Loop() {
+    char doc[MAX_PATH] = {0};
+    SHGetFolderPathA(nullptr, CSIDL_PERSONAL, nullptr, 0, doc);
+    std::string log = "C:\\\\Morrowind Remastered\\\\profiles\\\\OpenMW\\\\openmw.log";
+    LARGE_INTEGER off{}; bool init = false; uint64_t tSync = 0;
+    while (g_run.load()) {
+        if (GetTickCount64() - tSync >= 500) { WriteState(); tSync = GetTickCount64(); }
+        HANDLE h = CreateFileA(log.c_str(), GENERIC_READ, 7, nullptr, OPEN_EXISTING, 0, nullptr);
+        if (h != INVALID_HANDLE_VALUE) {
+            LARGE_INTEGER sz{};
+            if (GetFileSizeEx(h, &sz)) {
+                if (!init || sz.QuadPart < off.QuadPart) { off = sz; init = true; }
+                else if (sz.QuadPart > off.QuadPart) {
+                    DWORD n = (DWORD)std::min<LONGLONG>(sz.QuadPart - off.QuadPart, 65536);
+                    off.QuadPart = sz.QuadPart - n;
+                    SetFilePointerEx(h, off, nullptr, FILE_BEGIN);
+                    std::string buf(n, '\0'); DWORD rd = 0;
+                    if (ReadFile(h, &buf[0], n, &rd, nullptr) && rd) {
+                        off.QuadPart += rd;
+                        for (size_t p = 0; (p = buf.find("__OMWSE__:", p)) != std::string::npos;) {
+                            size_t s = p + 10, e = buf.find_first_of("\r\n", s);
+                            Exec(e == std::string::npos ? buf.substr(s) : buf.substr(s, e - s));
+                            p = (e == std::string::npos) ? buf.size() : e;
+                        }
+                    }
+                }
+            }
+            CloseHandle(h);
+        }
+        Sleep(5);
+    }
+}
+
+extern "C" __declspec(dllexport) bool OpenMWPlugin_Init(const OpenMWPluginAPI* api) {
+    g_api = api; WriteState();
+    if (g_api && g_api->Log) g_api->Log("[OpenMW_LuaBridge] API v2 ready.");
+    g_run.store(true); g_th = std::thread(Loop); return true;
+}
+extern "C" __declspec(dllexport) void OpenMWPlugin_Shutdown() { g_run.store(false); if (g_th.joinable()) g_th.join(); }

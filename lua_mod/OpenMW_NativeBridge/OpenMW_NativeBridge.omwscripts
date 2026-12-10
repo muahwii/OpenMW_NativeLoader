@@ -1,0 +1,2 @@
+PLAYER : scripts/OpenMW_NativeBridge/player.lua
+GLOBAL : scripts/OpenMW_NativeBridge/global.lua
