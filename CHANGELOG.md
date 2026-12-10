@@ -13,3 +13,6 @@
 
 ## v1.9.3 - 2026-12-10
 - Added exact OpenMW onFrame(dt) engine FPS reporting (engine_fps.txt with DWM fallback), 0-75 FPS sparkline scaling, F8 color theme cycling, and F9 corner snapping.
+
+## v1.9.4 - 2026-12-10
+- Auto-hid overlay when OpenMW is unfocused (Alt+Tab) and re-asserted HWND_TOPMOST z-order on focus gain for Windows DWM borderless fullscreen.

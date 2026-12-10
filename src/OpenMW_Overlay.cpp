@@ -111,8 +111,8 @@ static DWORD WINAPI OverlayThread(LPVOID) {
     g_kbHook = SetWindowsHookExA(WH_KEYBOARD_LL, LowLevelKb, GetModuleHandleA(nullptr), 0);
     uint64_t lastPaint = 0; bool wasShown = false;
     while (g_run.load()) {
-        HWND game = FindOpenMWWindow(); bool show = g_visible.load() && (game != nullptr);
-        if (show) { RECT rc{}; GetClientRect(game, &rc); int cw = rc.right - rc.left, ch = rc.bottom - rc.top; int c = g_cornerIdx.load(); int ox = (c == 1 || c == 2) ? (cw - 396 - g_ovPosX) : g_ovPosX; int oy = (c == 2 || c == 3) ? (ch - 126 - g_ovPosY) : g_ovPosY; POINT pt{ ox, oy }; ClientToScreen(game, &pt); if (!wasShown) { ShowWindow(g_ovWnd, SW_SHOWNOACTIVATE); wasShown = true; } SetWindowPos(g_ovWnd, HWND_TOPMOST, pt.x, pt.y, 396, 126, SWP_NOACTIVATE | SWP_NOSIZE); if (GetTickCount64() - lastPaint >= 33) { RenderLayered(g_ovWnd, pt.x, pt.y); lastPaint = GetTickCount64(); } }
+        HWND game = FindOpenMWWindow(); HWND fg = GetForegroundWindow(); bool isFocused = (game != nullptr) && (fg == game || fg == g_ovWnd); bool show = g_visible.load() && isFocused;
+        if (show) { RECT rc{}; GetClientRect(game, &rc); int cw = rc.right - rc.left, ch = rc.bottom - rc.top; int c = g_cornerIdx.load(); int ox = (c == 1 || c == 2) ? (cw - 396 - g_ovPosX) : g_ovPosX; int oy = (c == 2 || c == 3) ? (ch - 126 - g_ovPosY) : g_ovPosY; POINT pt{ ox, oy }; ClientToScreen(game, &pt); if (!wasShown) { SetWindowPos(g_ovWnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); ShowWindow(g_ovWnd, SW_SHOWNOACTIVATE); wasShown = true; } SetWindowPos(g_ovWnd, HWND_TOPMOST, pt.x, pt.y, 396, 126, SWP_NOACTIVATE | SWP_NOSIZE); if (GetTickCount64() - lastPaint >= 33) { RenderLayered(g_ovWnd, pt.x, pt.y); lastPaint = GetTickCount64(); } }
         else if (wasShown) { ShowWindow(g_ovWnd, SW_HIDE); wasShown = false; }
         MSG msg{}; while (PeekMessageA(&msg, nullptr, 0, 0, PM_REMOVE)) { TranslateMessage(&msg); DispatchMessageA(&msg); } Sleep(10);
     }
