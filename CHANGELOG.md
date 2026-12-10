@@ -7,3 +7,6 @@
 
 ## v1.9.0 - 2026-12-10
 - Added 60-sample live FPS sparkline graph and 1.5s peak-hold flick velocity marker to OpenMW_Overlay.dll.
+
+## v1.9.1 - 2026-12-10
+- Replaced 	hird_party/minhook gitlink with vendored C sources, updated uild.ps1 to build all plugins including examples/OpenMW_NativeExt.cpp, and removed local uild_and_test.ps1 from repo root.
