@@ -1,4 +1,7 @@
-﻿## v1.32.0
+﻿## v1.33.0
+- **Live Loader Log View ([5] Log in OpenMW_NativeMonitor.exe):** Added a 5th interactive view tailing `OpenMW_NativeLoader.log` (shadow-loads, hot-reloads, and plugin `Log()` output) with [S]/[X] live filtering.
+
+## v1.32.0
 - **SDK v5 Example Binary & Monitor Quick-Ping ([E]):** Compiled `examples\CustomPluginTemplate.dll` in `build.ps1` for release packages and added [E] Ping (PLGCMD|custom_ping|monitor_test) to `OpenMW_NativeMonitor.exe` for one-key round-trip SDK v5 verification.
 
 ## v1.31.0
