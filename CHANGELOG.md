@@ -1,4 +1,7 @@
-﻿## v1.36.0
+﻿## v1.37.0
+- **GLOBAL Script SDK v5 Event Bus (global.lua):** Upgraded global.lua to ersion = 5 with pollPluginEvents(), automatic OpenMWNative_PluginEvent global event broadcasting in onUpdate, and OpenMWNative_SendCommand event handler support.
+
+## v1.36.0
 - **Monitor [K] Clear Log Hotkey & Overlay Widget Reference:** Added [K] in `OpenMW_NativeMonitor.exe` to truncate `OpenMW_NativeLoader.log` during live hot-reload sessions and documented dual-slot `overlay_config.ini` widget keys in `API_REFERENCE.md`.
 
 ## v1.35.0

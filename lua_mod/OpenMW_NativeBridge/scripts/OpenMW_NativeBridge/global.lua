@@ -1,4 +1,4 @@
-local vfs = require('openmw.vfs')
+﻿local vfs = require('openmw.vfs')
 local function cmd(c) print("__OMWSE__:" .. c) end
 local function st()
     if not vfs.fileExists("native_state.txt") then return { loaded = false } end
@@ -16,8 +16,23 @@ local KEY_MAP = {
     SPACE=256, TAB=512, ESC=1024, ENTER=2048,
     F1=4096, F2=8192, F3=16384, F4=32768, F5=65536, F6=131072, F7=262144, F8=524288, F10=1048576, F12=2097152
 }
+local core = require('openmw.core')
+local lastEvtSeq = 0
 local api = {
-    version = 4,
+    version = 5,
+    pollPluginEvents = function()
+        local raw = st().pluginEvents or ""
+        local out = {}
+        for item in raw:gmatch("([^;]+)") do
+            local seqS, ch, pay = item:match("^(%d+)|([^|]+)|(.*)$")
+            local seq = tonumber(seqS)
+            if seq and seq > lastEvtSeq then
+                lastEvtSeq = seq
+                out[#out + 1] = { seq = seq, channel = ch, payload = pay }
+            end
+        end
+        return out
+    end,
     sendPluginCommand = function(ch, pay) if type(ch)=="string" and ch~="" then cmd("PLGCMD|" .. ch:gsub("[\r\n|]","") .. "|" .. tostring(pay or ""):gsub("[\r\n]"," ")) end end,
     getPluginValue = function(k) return tostring(st()[tostring(k or "")] or "") end,
     isLoaded = function() return st().loaded == true end,
@@ -62,4 +77,22 @@ local api = {
         return t
     end
 }
-return { interfaceName="OpenMWNative", interface=api, engineHandlers={ onInit=function() cmd("SYNC") end } }
+return {
+    interfaceName="OpenMWNative",
+    interface=api,
+    engineHandlers={
+        onInit=function() cmd("SYNC") end,
+        onUpdate=function()
+            for _, ev in ipairs(api.pollPluginEvents()) do
+                core.sendGlobalEvent("OpenMWNative_PluginEvent", ev)
+            end
+        end
+    },
+    eventHandlers={
+        OpenMWNative_SendCommand=function(data)
+            if type(data) == "table" and data.channel then
+                api.sendPluginCommand(data.channel, data.payload)
+            end
+        end
+    }
+}
