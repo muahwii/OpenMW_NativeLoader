@@ -1,8 +1,8 @@
-# OpenMW_NativeLoader (v2.6.0)
+# OpenMW_NativeLoader (v2.7.0)
 
 **SKSE-style native C++20 plugin loader (`version.dll` proxy), two-way OpenMW-Lua bridge (`SDK v13`), and transparent performance/gameplay HUD for OpenMW 0.49, 0.50, and 0.51+ on Windows x64.**
 
-No recompiling `openmw.exe` required?drop in `version.dll`, enable the bridge mod, and get native plugins, controller haptics, Alt-Tab FPS power saving, and a live frame-time overlay out of the box.
+No recompiling `openmw.exe` required--drop in `version.dll`, enable the bridge mod, and get native plugins, controller haptics, Alt-Tab FPS power saving, and a live frame-time overlay out of the box.
 
 ## What You Get Out of the Box
 - **Transparent Performance & Telemetry HUD (`OpenMW_Overlay.dll`):** Live FPS counter, 60-sample frame-time sparkline, mouse flick meter, and one-key CSV frame-time recording (`F11` -> `OpenMW_Plugins\overlay_telemetry.csv`).
@@ -11,7 +11,7 @@ No recompiling `openmw.exe` required?drop in `version.dll`, enable the bridge mo
   - **Low-Health Heartbeat Pulse:** Subtle controller double-pulse when health drops below 25%.
   - **Alt-Tab GPU Power Saver:** Automatically caps FPS to `30` when OpenMW loses window focus and restores your full FPS cap when you tab back in.
   - **Persistent Career Stats & Milestones:** Tracks kills, personal-best hit damage, cells visited, and unlocks across sessions (`F6` to view anytime).
-- **Native C++20 Plugin Ecosystem (`SDK v13` ? 25 C++ symbols, 56 Lua methods):**
+- **Native C++20 Plugin Ecosystem (`SDK v13` -- 25 C++ symbols, 56 Lua methods):**
   - Includes `OpenMW_PhysicsEngine.dll` (120 Hz native ballistic/spatial solver), `OpenMW_MemoryLab.dll` (live PE/RVA hex prober), `version.dll` x64 VEH Crash-Guard (`OpenMW_CrashGuard.log`), and `OpenMW_NativeMonitor.exe` (live console inspector).
   - Full static auditing & live zero-copy shared-memory link in **[ChitScript](https://github.com)**.
 
@@ -19,6 +19,7 @@ No recompiling `openmw.exe` required?drop in `version.dll`, enable the bridge mo
 
 | Key | Action |
 | :--- | :--- |
+| **`F4`** | Toggle In-Game Gameplay Settings (`Impact Hitstop`, `Combat Rumble`, `Alt-Tab 30FPS Saver`, `Low-HP Heartbeat`) |
 | **`F5`** | Cycle Native Quick-Actions (List Loaded DLLs, Ping C++ Plugin, Start Telemetry Recording, Hot-Reload DLLs) |
 | **`F6`** | Show Persistent Career Stats Banner (`Kills`, `Best Hit DMG`, `Cells Visited`, `Sessions`) |
 | **`F7`** | Toggle Overlay HUD Visibility |
@@ -31,4 +32,4 @@ No recompiling `openmw.exe` required?drop in `version.dll`, enable the bridge mo
 1. Download **`OpenMW_NativeLoader-win64.zip`** from [GitHub Releases](https://github.com).
 2. Extract **`version.dll`** and the **`OpenMW_Plugins\`** folder directly into your OpenMW installation folder (next to `openmw.exe`).
 3. Copy **`lua_mod\OpenMW_NativeBridge`** into your mods folder and enable **`OpenMW_NativeBridge`** in Mod Organizer 2 (or `openmw.cfg`).
-4. Launch OpenMW?see [API_REFERENCE.md](API_REFERENCE.md) if you want to write your own C++20 or OpenMW-Lua plugins.
+4. Launch OpenMW--see [API_REFERENCE.md](API_REFERENCE.md) if you want to write your own C++20 or OpenMW-Lua plugins.

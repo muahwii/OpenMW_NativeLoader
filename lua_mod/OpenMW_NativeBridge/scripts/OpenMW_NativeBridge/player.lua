@@ -260,13 +260,17 @@ return { interfaceName="OpenMWNative", interface=api,
         end)
         api.onEvent("combat_ack", function(pay)
             local dmg = tonumber(tostring(pay or "0"):match("^([%d%.]+)")) or 0
+            local useHs = (api.getPluginConfigInt("OpenMW_NativeBridge", "cfgHitstop", 1) == 1)
+            local useRb = (api.getPluginConfigInt("OpenMW_NativeBridge", "cfgRumble", 1) == 1)
             if dmg >= 15 then
-                savedFpsCap = api.getRenderMetrics().targetFps
-                api.setTargetFps(22)
-                hitstopTimer = 0.045
-                api.rumble(0.85, 0.85, 140)
-                api.beep(135, 45)
-            else
+                if useHs then
+                    savedFpsCap = api.getRenderMetrics().targetFps
+                    api.setTargetFps(22)
+                    hitstopTimer = 0.045
+                    api.beep(135, 45)
+                end
+                if useRb then api.rumble(0.85, 0.85, 140) end
+            elseif useRb then
                 api.rumble(0.35, 0.35, 75)
             end
         end)
@@ -305,7 +309,7 @@ return { interfaceName="OpenMWNative", interface=api,
         api.beginProfile("OpenMW_NativeBridge.onUpdate")
         local step = dt or 0.016
         local wm = api.getWindowMetrics()
-        if wm.width > 0 and not wm.focused then
+        if api.getPluginConfigInt("OpenMW_NativeBridge", "cfgAltTab", 1) == 1 and wm.width > 0 and not wm.focused then
             if altTabSavedFps == nil then
                 altTabSavedFps = api.getRenderMetrics().targetFps
                 api.setTargetFps(30)
@@ -322,7 +326,7 @@ return { interfaceName="OpenMWNative", interface=api,
             end
         end
         local hpStat = types.Actor.stats.dynamic.health(selfObj)
-        if hpStat and hpStat.base > 0 and hpStat.current > 0 and (hpStat.current / hpStat.base) < 0.25 then
+        if api.getPluginConfigInt("OpenMW_NativeBridge", "cfgHeartbeat", 1) == 1 and hpStat and hpStat.base > 0 and hpStat.current > 0 and (hpStat.current / hpStat.base) < 0.25 then
             hbTimer = hbTimer + step
             if hbTimer >= 1.4 then
                 hbTimer = 0
@@ -351,7 +355,17 @@ return { interfaceName="OpenMWNative", interface=api,
         api.endProfile("OpenMW_NativeBridge.onUpdate")
     end,
     onKeyPress=function(k)
-        if k.code == input.KEY.F5 then
+        if k.code == input.KEY.F4 then
+            local slot = (api.getPluginConfigInt("OpenMW_NativeBridge", "cfgSlot", 0) % 4) + 1
+            api.setPluginConfigInt("OpenMW_NativeBridge", "cfgSlot", slot)
+            local keys = { "cfgHitstop", "cfgRumble", "cfgAltTab", "cfgHeartbeat" }
+            local names = { "Impact Hitstop", "Combat Rumble", "Alt-Tab 30FPS Saver", "Low-HP Heartbeat" }
+            local cur = api.getPluginConfigInt("OpenMW_NativeBridge", keys[slot], 1)
+            local nxt = (cur == 1) and 0 or 1
+            api.setPluginConfigInt("OpenMW_NativeBridge", keys[slot], nxt)
+            api.beep(nxt == 1 and 720 or 420, 55)
+            api.setOverlayBanner(string.format("[F4 Setting] %s: %s", names[slot], nxt == 1 and "ON" or "OFF"), 2800)
+        elseif k.code == input.KEY.F5 then
             local idx = (api.getPluginConfigInt("OpenMW_NativeBridge", "quickActionIdx", 0) % 4) + 1
             api.setPluginConfigInt("OpenMW_NativeBridge", "quickActionIdx", idx)
             if idx == 1 then

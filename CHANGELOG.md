@@ -1,3 +1,6 @@
+## v2.7.0
+- **In-Game `F4` Gameplay Settings Toggle & Persistent `.ini` Flags:** Added `F4` live toggle cycler in `player.lua` allowing players to enable/disable `Impact Hitstop` (`cfgHitstop`), `Combat Rumble` (`cfgRumble`), `Alt-Tab 30FPS Saver` (`cfgAltTab`), and `Low-HP Heartbeat` (`cfgHeartbeat`) directly in-game without editing text files.
+
 ## v2.6.0
 - **Alt-Tab Auto-FPS Power Saver, Low-Health Heartbeat Haptics & 2.0 Launch README:** Added automatic 30 FPS focus-loss power saving in `player.lua` (restoring configured FPS cap on focus regain), subtle XInput heartbeat pulses below 25% health, and a clean Reddit-ready `README.md`.
 
