@@ -1,4 +1,4 @@
-# OpenMW_NativeLoader (v1.11.1)
+# OpenMW_NativeLoader (v1.11.2)
 
 [![Latest Release](https://shields.io)](https://github.com)
 
