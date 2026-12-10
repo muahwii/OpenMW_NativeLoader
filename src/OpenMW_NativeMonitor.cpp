@@ -83,6 +83,25 @@ static std::string ListLoadedPlugins() {
     return out.empty() ? "  (none)\n" : out;
 }
 
+static void WriteDiagnosticSnapshot(bool alive, const char* b, const char* s, const char* c, const char* e, const std::vector<std::string>& hist) {
+    FILE* f = fopen("OpenMW_Monitor_Snapshot.txt", "wb");
+    if (!f) return;
+    SYSTEMTIME st{}; GetLocalTime(&st);
+    fprintf(f, "=== OpenMW_NativeLoader Diagnostic Snapshot (%04u-%02u-%02u %02u:%02u:%02u) ===\r\nStatus: %s\r\n\r\n[Bridge Telemetry]\r\n%s\r\n\r\n[Plugin State]\r\n%s\r\n\r\n[Last Plugin Cmd]\r\n%s\r\n\r\n[Event Ring]\r\n%s\r\n\r\n[Loaded Plugins]\r\n%s\r\n[Loader Log Tail]\r\n%s",
+        st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond,
+        alive ? "CONNECTED" : "WAITING",
+        (b && b[0]) ? b : "(none)",
+        (s && s[0]) ? s : "(none)",
+        (c && c[0]) ? c : "(none)",
+        (e && e[0]) ? e : "(none)",
+        ListLoadedPlugins().c_str(),
+        ReadLogTail("").c_str());
+    if (!hist.empty()) {
+        fprintf(f, "\r\n[Recent Cmd History]\r\n");
+        for (const auto& h : hist) fprintf(f, "  %s\r\n", h.c_str());
+    }
+    fclose(f);
+}
 static std::string PromptInput(HANDLE hOut, const char* prompt) {
     CONSOLE_CURSOR_INFO vis{ 20, TRUE }; SetConsoleCursorInfo(hOut, &vis);
     printf("\n%s", prompt); fflush(stdout);
@@ -95,7 +114,7 @@ static std::string PromptInput(HANDLE hOut, const char* prompt) {
     return std::string(buf);
 }
 int main() {
-    SetConsoleTitleA("OpenMW_NativeLoader v1.33.0 - Live Inspector & Monitor");
+    SetConsoleTitleA("OpenMW_NativeLoader v1.34.0 - Live Inspector & Monitor");
     HANDLE hOut = GetStdHandle(STD_OUTPUT_HANDLE);
     CONSOLE_CURSOR_INFO ci{ 1, FALSE }; SetConsoleCursorInfo(hOut, &ci);
     system("cls");
@@ -139,6 +158,7 @@ int main() {
             else if (ch == 'f' || ch == 'F') SendExtCmd(seq, "FLASH");
             else if (ch == 'o' || ch == 'O') SendExtCmd(seq, "OVERLAY_TOGGLE");
             else if (ch == 'e' || ch == 'E') SendExtCmd(seq, "PLGCMD|custom_ping|monitor_test");
+            else if (ch == 'd' || ch == 'D') { WriteDiagnosticSnapshot(alive, curB, curS, curC, curE, cmdHistory); Beep(980, 60); }
             else if (ch == 's' || ch == 'S') { kvFilter = PromptInput(hOut, "Filter PluginState KV (blank = all): "); system("cls"); prevFrame[0] = 0; }
             else if (ch == 'x' || ch == 'X') { kvFilter.clear(); system("cls"); prevFrame[0] = 0; }
             else if (ch == 'p' || ch == 'P') {
@@ -197,12 +217,12 @@ int main() {
 
         char frame[16384]{};
         snprintf(frame, sizeof(frame),
-            "=== OpenMW_NativeLoader v1.33.0 Inspector [%s] ===\n"
+            "=== OpenMW_NativeLoader v1.34.0 Inspector [%s] ===\n"
             "Views: [1] Overview  [2] PluginState KV  [3] Plugins & CmdBus  [4] Event Ring  (Active: [%d])\n"
             "========================================================================\n%s"
             "========================================================================\n"
             "Actions: [B] Beep  [R] Reload  [F] Flash  [O] Overlay  [E] Ping  [P] PLGCMD\n"
-            "Table:   [S] Filter KV   [X] Clear Filter   [C] Redraw   [Q] Quit\n",
+            "Tools:   [S] Filter   [X] Clear Filter   [D] Dump Snapshot   [C] Redraw   [Q] Quit\n",
             alive ? "CONNECTED" : "WAITING FOR OPENMW.EXE", viewMode, body.c_str());
         if (strcmp(frame, prevFrame) != 0) {
             if (strlen(frame) < strlen(prevFrame)) system("cls");

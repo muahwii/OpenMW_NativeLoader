@@ -1,4 +1,7 @@
-﻿## v1.33.0
+﻿## v1.34.0
+- **One-Key Diagnostic Snapshot Export ([D] Dump Snapshot):** Added [D] hotkey in `OpenMW_NativeMonitor.exe` to export full shared-memory telemetry, `Local\OpenMW_PluginState`, `Local\OpenMW_PluginCmd` history, `Local\OpenMW_PluginEvent` ring buffer, loaded DLLs, and `OpenMW_NativeLoader.log` tail to `OpenMW_Monitor_Snapshot.txt`.
+
+## v1.33.0
 - **Live Loader Log View ([5] Log in OpenMW_NativeMonitor.exe):** Added a 5th interactive view tailing `OpenMW_NativeLoader.log` (shadow-loads, hot-reloads, and plugin `Log()` output) with [S]/[X] live filtering.
 
 ## v1.32.0
