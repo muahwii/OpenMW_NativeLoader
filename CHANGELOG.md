@@ -1,4 +1,7 @@
-﻿## v1.41.0
+﻿## v1.42.0
+- **Overlay CSV Telemetry Recorder (F11 / keyRecord=0x7A):** Added keyRecord hotkey support in OpenMW_Overlay.dll to toggle 250 ms CSV profiling (OpenMW_Plugins\overlay_telemetry.csv with 	imestamp_ms,fps,frame_ms,ram_mb,flick_px_s) and display a [REC] indicator in the HUD header.
+
+## v1.41.0
 - **Native Hotkey-to-PLGCMD Bindings (indKey / indCmd & I.OpenMWNative.bindKeyCommand):** Added indKey and indCmd support in OpenMW_Overlay.dll (overlay_config.ini) plus I.OpenMWNative.bindKeyCommand(hexVk, channel, payload) (36 Lua methods) to trigger plugin commands directly on native key press without Lua polling.
 
 ## v1.40.0
