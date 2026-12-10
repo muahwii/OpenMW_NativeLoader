@@ -43,3 +43,6 @@
 
 ## v1.10.2 - 2026-12-10
 - Deduplicated src/OpenMW_Overlay.cpp and merged examples\ + dist\examples\*.dll cleanly in .github/workflows/build.yml.
+
+## v1.11.0 - 2026-12-10
+- Rewrote API_REFERENCE.md for 1.11.0 with complete OpenMW-Lua (I.OpenMWNative) quickstart examples, F7/F8/F9 HUD docs, and a step-by-step C++20 native plugin tutorial.
