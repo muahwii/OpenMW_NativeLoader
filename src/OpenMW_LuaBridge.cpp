@@ -2,6 +2,7 @@
 #include <windows.h>
 #include <mmsystem.h>
 #include <cstdio>
+#include <cmath>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -15,7 +16,7 @@ static const OpenMWPluginAPI* g_api = nullptr;
 static std::atomic<bool> g_run{false};
 static std::thread g_th;
 static int g_reloads = 0;
-static std::string g_mem, g_scan = "0x0", g_logPath, g_statePath;
+static std::string g_mem, g_scan = "0x0", g_logPath, g_statePath; static double g_peakMouseSpd = 0.0, g_lastMouseDx = 0.0, g_lastMouseDy = 0.0; static uint64_t g_qpcUs = 0;
 
 static uint64_t FileTimeU64(const std::string& path) {
     WIN32_FILE_ATTRIBUTE_DATA d{};
@@ -112,8 +113,7 @@ static void SetClip(const std::string& s) {
 static void WriteState() {
     if (g_statePath.empty()) return;
     char b[4096];
-    snprintf(b, sizeof(b), "loaded=1\napiVersion=2\nexeBase=0x%llX\nreloadCount=%d\nclipboard=%s\nlastMem=%s\nlastScan=%s\n",
-        (unsigned long long)(g_api ? g_api->exeBase : 0), g_reloads, Esc(GetClip()).c_str(), Esc(g_mem).c_str(), Esc(g_scan).c_str());
+    snprintf(b, sizeof(b), "loaded=1\napiVersion=2\nexeBase=0x%llX\nreloadCount=%d\nclipboard=%s\nlastMem=%s\nlastScan=%s\nqpcUs=%llu\nmouseDx=%.1f\nmouseDy=%.1f\nmousePeakSpd=%.1f\n", (unsigned long long)(g_api ? g_api->exeBase : 0), g_reloads, Esc(GetClip()).c_str(), Esc(g_mem).c_str(), Esc(g_scan).c_str(), (unsigned long long)g_qpcUs, g_lastMouseDx, g_lastMouseDy, g_peakMouseSpd); g_peakMouseSpd *= 0.65;
     HANDLE h = CreateFileA(g_statePath.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, 0, nullptr);
     if (h != INVALID_HANDLE_VALUE) { DWORD w; WriteFile(h, b, (DWORD)strlen(b), &w, nullptr); CloseHandle(h); }
 }
@@ -144,9 +144,9 @@ static void Exec(const std::string& c) {
 }
 
 static void Loop() {
-    LARGE_INTEGER off{}; bool init = false; uint64_t tSync = 0;
+    LARGE_INTEGER off{}, qFreq{}, qPrev{}, qNow{}; QueryPerformanceFrequency(&qFreq); QueryPerformanceCounter(&qPrev); POINT ptPrev{}; GetCursorPos(&ptPrev); bool init = false; uint64_t tSync = 0;
     while (g_run.load()) {
-        if (GetTickCount64() - tSync >= 500) { DiscoverPaths(); WriteState(); tSync = GetTickCount64(); }
+        QueryPerformanceCounter(&qNow); g_qpcUs = (uint64_t)((qNow.QuadPart * 1000000ULL) / (qFreq.QuadPart ? qFreq.QuadPart : 1)); double dtS = (double)(qNow.QuadPart - qPrev.QuadPart) / (double)(qFreq.QuadPart ? qFreq.QuadPart : 1); POINT ptCur{}; if (GetCursorPos(&ptCur) && dtS > 0.0005) { double dx = (double)(ptCur.x - ptPrev.x), dy = (double)(ptCur.y - ptPrev.y); double spd = sqrt(dx*dx + dy*dy) / dtS; g_lastMouseDx = dx; g_lastMouseDy = dy; if (spd > g_peakMouseSpd) g_peakMouseSpd = spd; ptPrev = ptCur; qPrev = qNow; } if (GetTickCount64() - tSync >= 100) { DiscoverPaths(); WriteState(); tSync = GetTickCount64(); }
         HANDLE h = CreateFileA(g_logPath.c_str(), GENERIC_READ, 7, nullptr, OPEN_EXISTING, 0, nullptr);
         if (h != INVALID_HANDLE_VALUE) {
             LARGE_INTEGER sz{};

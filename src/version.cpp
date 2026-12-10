@@ -49,6 +49,34 @@ static uintptr_t Scan(const char* pat) {
     }
     return 0;
 }
+static bool NativeHook(uintptr_t target, void* detour, void** outTramp, size_t steal) {
+    if (!target || !detour || steal < 14) return false;
+    uint8_t* tramp = (uint8_t*)VirtualAlloc(nullptr, steal + 14, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    if (!tramp) return false;
+    memcpy(tramp, (void*)target, steal);
+    tramp[steal] = 0xFF; tramp[steal + 1] = 0x25; *(uint32_t*)(tramp + steal + 2) = 0;
+    *(uintptr_t*)(tramp + steal + 6) = target + steal;
+    DWORD oldProt = 0;
+    if (!VirtualProtect((void*)target, steal, PAGE_EXECUTE_READWRITE, &oldProt)) { VirtualFree(tramp, 0, MEM_RELEASE); return false; }
+    uint8_t* dst = (uint8_t*)target;
+    dst[0] = 0xFF; dst[1] = 0x25; *(uint32_t*)(dst + 2) = 0;
+    *(uintptr_t*)(dst + 6) = (uintptr_t)detour;
+    for (size_t i = 14; i < steal; ++i) dst[i] = 0x90;
+    VirtualProtect((void*)target, steal, oldProt, &oldProt);
+    FlushInstructionCache(GetCurrentProcess(), (void*)target, steal);
+    if (outTramp) *outTramp = tramp;
+    return true;
+}
+static bool NativeUnhook(uintptr_t target, void* tramp, size_t steal) {
+    if (!target || !tramp || steal < 14) return false;
+    DWORD oldProt = 0;
+    if (!VirtualProtect((void*)target, steal, PAGE_EXECUTE_READWRITE, &oldProt)) return false;
+    memcpy((void*)target, tramp, steal);
+    VirtualProtect((void*)target, steal, oldProt, &oldProt);
+    FlushInstructionCache(GetCurrentProcess(), (void*)target, steal);
+    VirtualFree(tramp, 0, MEM_RELEASE);
+    return true;
+}
 static void InitVer() {
     if (g_rv) return;
     char d[MAX_PATH]; GetSystemDirectoryA(d, MAX_PATH); strcat_s(d, "\\version.dll");
@@ -86,7 +114,7 @@ static DWORD WINAPI Loader(LPVOID) {
     for (HANDLE h = FindFirstFileA((sdir + "\\*.dll").c_str(), &fd); h != INVALID_HANDLE_VALUE;) {
         do { DeleteFileA((sdir + "\\" + fd.cFileName).c_str()); } while (FindNextFileA(h, &fd)); FindClose(h); break;
     }
-    OpenMWPluginAPI api{ OPENMW_NATIVE_API_VERSION, g_base, g_sz, &Log, &Scan };
+    OpenMWPluginAPI api{ OPENMW_NATIVE_API_VERSION, g_base, g_sz, &Log, &Scan, &NativeHook, &NativeUnhook };
     for (HANDLE h = FindFirstFileA((pdir + "\\*.dll").c_str(), &fd); h != INVALID_HANDLE_VALUE;) {
         do {
             if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;

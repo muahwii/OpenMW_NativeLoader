@@ -16,7 +16,7 @@ local api = {
     isLoaded = function() return st().loaded == true end,
     getState = st,
     getClipboard = function() return st().clipboard or "" end,
-    getExeBase = function() return st().exeBase or "0x0" end,
+    getExeBase = function() return st().exeBase or "0x0" end, getQpcMicros = function() return tonumber(st().qpcUs) or 0 end, getMouseVelocity = function() local x=st(); return { dx=tonumber(x.mouseDx) or 0, dy=tonumber(x.mouseDy) or 0, peakSpeed=tonumber(x.mousePeakSpd) or 0 } end,
     setClipboard = function(t) if type(t) == "string" then cmd("CLIP|" .. t:gsub("[\r\n]", " ")) end end,
     beep = function(f, ms) cmd(string.format("BEEP|%d|%d", f or 650, ms or 60)) end,
     flashWindow = function() cmd("FLASH") end,
