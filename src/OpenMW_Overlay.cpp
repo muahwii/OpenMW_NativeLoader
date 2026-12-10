@@ -55,7 +55,7 @@ static LRESULT CALLBACK OvProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         HFONT fnt = CreateFontA(15, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE, ANSI_CHARSET, 0, 0, CLEARTYPE_QUALITY, FIXED_PITCH, "Consolas");
         HFONT oldF = (HFONT)SelectObject(hdc, fnt);
         SetTextColor(hdc, g_accent);
-        TextOutA(hdc, 10, 8, "OpenMW_NativeLoader v0.9-wip [F10 Toggle]", 41);
+        TextOutA(hdc, 10, 8, "OpenMW_NativeLoader v0.9-wip [F7 Toggle]", 41);
 
         char line1[128], line2[128];
         snprintf(line1, sizeof(line1), "FPS: %.1f (%.2fms) | Base: %s | Rel: %d", fps, fms, baseStr, rel);
@@ -88,9 +88,8 @@ static DWORD WINAPI OverlayThread(LPVOID) {
 
     uint64_t lastPaint = 0;
     while (g_run.load()) {
-        if (GetAsyncKeyState(VK_F10) & 1) g_visible.store(!g_visible.load());
-        HWND game = FindOpenMWWindow();
-        bool show = g_visible.load() && game && (GetForegroundWindow() == game);
+        if (GetAsyncKeyState(VK_F7) & 1) g_visible.store(!g_visible.load());
+        HWND fg = GetForegroundWindow(); DWORD fpid = 0; if (fg && fg != g_ovWnd) GetWindowThreadProcessId(fg, &fpid); HWND game = (fpid == GetCurrentProcessId()) ? fg : nullptr; bool show = g_visible.load() && (game != nullptr);
         if (show) {
             POINT pt{ g_ovPosX, g_ovPosY }; ClientToScreen(game, &pt);
             SetWindowPos(g_ovWnd, HWND_TOPMOST, pt.x, pt.y, 370, 92, SWP_NOACTIVATE | SWP_SHOWWINDOW);
@@ -110,7 +109,7 @@ static DWORD WINAPI OverlayThread(LPVOID) {
 extern "C" __declspec(dllexport) bool OpenMWPlugin_Init(const OpenMWPluginAPI* api) {
     g_api = api; g_run.store(true);
     g_th = CreateThread(nullptr, 0, OverlayThread, nullptr, 0, nullptr);
-    if (g_api && g_api->Log) g_api->Log("[OpenMW_Overlay] Native Win32 click-through HUD initialized (F11 toggle).");
+    if (g_api && g_api->Log) g_api->Log("[OpenMW_Overlay] Native Win32 click-through HUD initialized (F7 toggle).");
     return true;
 }
 extern "C" __declspec(dllexport) void OpenMWPlugin_Shutdown() {
