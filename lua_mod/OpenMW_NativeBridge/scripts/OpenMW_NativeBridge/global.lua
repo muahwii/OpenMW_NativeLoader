@@ -44,7 +44,32 @@ local api = {
             if fn == nil or list[i] == fn then table.remove(list, i) end
         end
     end,
-    version = 9,
+    version = 10,
+    beginProfile = function(tag)
+        local k = tostring(tag or "default")
+        api._profStart = api._profStart or {}
+        api._profStart[k] = api.getQpcMicros()
+    end,
+    endProfile = function(tag)
+        local k = tostring(tag or "default")
+        local t0 = api._profStart and api._profStart[k]
+        if not t0 then return 0 end
+        local dt = math.max(0, api.getQpcMicros() - t0)
+        api._profStats = api._profStats or {}
+        local rec = api._profStats[k] or { lastUs = 0, peakUs = 0, calls = 0 }
+        rec.lastUs = dt; rec.calls = rec.calls + 1
+        local isPeak = dt > rec.peakUs
+        if isPeak then rec.peakUs = dt end
+        api._profStats[k] = rec
+        if isPeak or dt >= 500 then
+            cmd("PROF|" .. k:gsub("[
+|]", "") .. "|" .. tostring(math.floor(dt)))
+        end
+        return dt
+    end,
+    getHotspots = function()
+        return api._profStats or {}
+    end,
     getLoadedPlugins = function()
         local out = {}
         for item in tostring(st().loadedPlugins or ""):gmatch("([^,]+)") do

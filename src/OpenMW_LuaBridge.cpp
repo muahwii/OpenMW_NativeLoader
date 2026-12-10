@@ -142,6 +142,20 @@ static std::string ReadMem(uintptr_t rva, size_t n) {
 static void Exec(const std::string& c) {
     if (c.rfind("CLIP|", 0) == 0) { SetClip(c.substr(5)); WriteState(); }
     else if (c == "SYNC") { DiscoverPaths(); WriteState(); }
+    else if (c.rfind("PROF|", 0) == 0 && g_api && g_api->SetSharedState) {
+        size_t bar = c.find('|', 5);
+        if (bar != std::string::npos) {
+            std::string tag = c.substr(5, bar - 5);
+            long us = atol(c.c_str() + bar + 1);
+            char ubuf[32]{}; snprintf(ubuf, sizeof(ubuf), "%ld", us);
+            g_api->SetSharedState("hotspotTop", tag.c_str());
+            g_api->SetSharedState("hotspotUs", ubuf);
+            if (us >= 2500) {
+                char msg[96]{}; snprintf(msg, sizeof(msg), "[HOTSPOT] %s: %.2f ms", tag.c_str(), us / 1000.0);
+                g_ovBanner = msg; g_ovBannerUntil = GetTickCount64() + 2500; WriteState();
+            }
+        }
+    }
     else if (c == "RELOAD") { g_reloads++; DiscoverPaths(); WriteState(); }
     else if (c.rfind("LUA|", 0) == 0) { g_luaExtSeq++; g_luaExtCmd = c.substr(4); WriteState(); } else if (c.rfind("OV_CFG|", 0) == 0) {
         int x = 18, y = 18; char hex[16] = "40B4FF";

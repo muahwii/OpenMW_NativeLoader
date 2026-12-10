@@ -1,9 +1,9 @@
-# OpenMW_NativeLoader (v2.1.0)
+# OpenMW_NativeLoader (v2.2.0)
 
-Native Windows x64 plugin loader (`version.dll` proxy), two-way OpenMW-Lua <-> C++20 bridge (`SDK v9`), transparent GDI+ overlay HUD, and live console inspector (`OpenMW_NativeMonitor.exe`) for **OpenMW 0.49, 0.50, and 0.51+**.
+Native Windows x64 plugin loader (`version.dll` proxy), two-way OpenMW-Lua <-> C++20 bridge (`SDK v10`), transparent GDI+ overlay HUD, and live console inspector (`OpenMW_NativeMonitor.exe`) for **OpenMW 0.49, 0.50, and 0.51+**.
 
 ## Core Architecture
-- **`version.dll` (Proxy Loader & SDK v9 Host):** Loads native C++20 `.dll` plugins from `OpenMW_Plugins\` with shadow-copy hot-reload (`reload.flag`) and exports `25` C++ SDK functions (`openmw_native_api.h`).
+- **`version.dll` (Proxy Loader & SDK v10 Host):** Loads native C++20 `.dll` plugins from `OpenMW_Plugins\` with shadow-copy hot-reload (`reload.flag`) and exports `25` C++ SDK functions (`openmw_native_api.h`).
 - **`OpenMW_LuaBridge.dll` + `lua_mod\OpenMW_NativeBridge` (`47` Lua Methods):** Shared-memory IPC + reactive `I.OpenMWNative.onEvent` router linking C++ plugins, `GLOBAL`/`PLAYER` scripts, and the HUD.
 - **`OpenMW_Overlay.dll` (Transparent GDI+ HUD):** Real-time FPS sparkline, frame-time telemetry CSV recorder (`F11`), dual plugin progress bars, event toasts, and customizable hex hotkeys (`overlay_config.ini`).
 - **`OpenMW_NativeMonitor.exe` (5-View Live Console Inspector):** Real-time memory map inspector, live `PLGCMD` dispatcher, event ring viewer, and on-disk `.ini` editor.

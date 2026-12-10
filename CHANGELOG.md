@@ -1,3 +1,6 @@
+## v2.2.0
+- **SDK v10 (`OPENMW_NATIVE_API_VERSION 10`, 25 C++ symbols, 50 Lua symbols) & Zero-Copy Lua Profiler:** Added `I.OpenMWNative.beginProfile(tag)`, `endProfile(tag)`, and `getHotspots()` in `player.lua` and `global.lua`, added `PROF|<tag>|<micros>` handling in `OpenMW_LuaBridge.cpp` to publish `hotspotTop` / `hotspotUs` to `Local\OpenMW_PluginState` for external live inspection (ChitScript / NativeMonitor), and added automatic `[HOTSPOT]` HUD alerts on `>= 2.5 ms` frame spikes.
+
 ## v2.1.0
 - **In-Game `F5` Quick-Action Wheel, Combat Danger HUD Tint & Persistent RPG Achievements:** Added `F5` quick-action cycler in `player.lua` (list loaded DLLs, ping C++ plugins, start telemetry recording, hot-reload DLLs), dynamic Combat Crimson border tint + `[COMBAT]` badge in `OpenMW_Overlay.dll` on active combat hits, and persistent `CustomPluginTemplate.ini` achievement unlocks (`FIRST BLOOD`, `EXPLORER`, `HEAVY HITTER`, `SLAYER`).
 
