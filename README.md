@@ -9,7 +9,7 @@ Native x64 plugin loader (`version.dll` proxy), OpenMW-Lua bridge, and transpare
 - Settings save automatically to `OpenMW_Plugins\overlay_config.ini`.
 
 ## Quick Install
-1. Download `OpenMW_NativeLoader-win64.zip` from [GitHub Releases](releases/latest) (or build via `.\build.ps1`).
+1. Download `OpenMW_NativeLoader-win64.zip` from [GitHub Releases](https://github.com/muahwii/OpenMW_NativeLoader/releases/latest) (or build via `.\build.ps1`).
 2. Place `version.dll` next to `openmw.exe` and copy `OpenMW_Plugins\` into your OpenMW folder.
 3. Enable `lua_mod\OpenMW_NativeBridge` in Mod Organizer 2.
 4. See [API_REFERENCE.md](API_REFERENCE.md) to write Lua or C++ plugins.
