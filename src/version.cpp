@@ -293,6 +293,14 @@ static int NativeIncrementPluginConfigInt(const char* pluginName, const char* ke
     NativeSetPluginConfigInt(pluginName, key, next);
     return next;
 }
+static void PublishLoadedPlugins() {
+    std::string list;
+    for (size_t i = 0; i < g_plugs.size(); ++i) {
+        if (i) list += ",";
+        list += g_plugs[i].name;
+    }
+    NativeSetSharedState("loadedPlugins", list.c_str());
+}
 static size_t NativeGetLoadedPluginCount() {
     return g_plugs.size();
 }
@@ -326,7 +334,7 @@ static DWORD WINAPI Loader(LPVOID) {
             if (LoadShd(fd.cFileName, pdir + "\\" + fd.cFileName, sdir, api, pl)) { Log("[OK] Shadow-loaded: %s", fd.cFileName); g_plugs.push_back(pl); }
         } while (FindNextFileA(h, &fd)); FindClose(h); break;
     }
-    uint64_t tHot = GetTickCount64();
+    PublishLoadedPlugins(); uint64_t tHot = GetTickCount64();
     while (g_alive.load()) {
         Sleep(25);
         PollPluginCommands();

@@ -1,13 +1,21 @@
-# OpenMW_NativeLoader (v1.50.0)
+# OpenMW_NativeLoader (v2.0.0)
 
-Native x64 plugin loader (`version.dll` proxy), OpenMW-Lua bridge, and transparent overlay HUD for OpenMW on Windows.
+Native Windows x64 plugin loader (`version.dll` proxy), two-way OpenMW-Lua <-> C++20 bridge (`SDK v9`), transparent GDI+ overlay HUD, and live console inspector (`OpenMW_NativeMonitor.exe`) for **OpenMW 0.49, 0.50, and 0.51+**.
 
-## In-Game Overlay Controls (`OpenMW_Overlay.dll`)
+## Core Architecture
+- **`version.dll` (Proxy Loader & SDK v9 Host):** Loads native C++20 `.dll` plugins from `OpenMW_Plugins\` with shadow-copy hot-reload (`reload.flag`) and exports `25` C++ SDK functions (`openmw_native_api.h`).
+- **`OpenMW_LuaBridge.dll` + `lua_mod\OpenMW_NativeBridge` (`47` Lua Methods):** Shared-memory IPC + reactive `I.OpenMWNative.onEvent` router linking C++ plugins, `GLOBAL`/`PLAYER` scripts, and the HUD.
+- **`OpenMW_Overlay.dll` (Transparent GDI+ HUD):** Real-time FPS sparkline, frame-time telemetry CSV recorder (`F11`), dual plugin progress bars, event toasts, and customizable hex hotkeys (`overlay_config.ini`).
+- **`OpenMW_NativeMonitor.exe` (5-View Live Console Inspector):** Real-time memory map inspector, live `PLGCMD` dispatcher, event ring viewer, and on-disk `.ini` editor.
+
+## In-Game Gameplay & Overlay Hotkeys
+- **`F6`**: Display persistent RPG Career Stats (`Kills`, `Best Hit DMG`, `Cells Visited`, `Sessions`) on the HUD banner and message box.
 - **`F7`**: Toggle overlay visibility.
-- **`F8`**: Cycle through 5 accent themes.
+- **`F8`**: Cycle through 5 overlay accent themes.
 - **`F9`**: Snap HUD across 4 screen corners.
 - **`F10`**: Toggle compact Mini-HUD mode.
-- Settings and custom virtual-key hotkeys (`keyToggle`, `keyTheme`, `keyCorner`, `keyMini` in hex, e.g., `0x76`-`0x79`) save automatically to `OpenMW_Plugins\overlay_config.ini`.
+- **`F11`**: Toggle 250 ms CSV frame-time telemetry recording (`OpenMW_Plugins\overlay_telemetry.csv`).
+- **Tactile Gameplay Loop:** Automatic 45 ms native hitstop + scaled XInput rumble on heavy strikes (`>= 15` DMG), persistent `CustomPluginTemplate.ini` records (`bestHit`, `killCount`, `totalDamage`, `cellsVisited`), and celebratory milestone banners.
 
 ## Quick Install
 1. Download `OpenMW_NativeLoader-win64.zip` from [GitHub Releases](https://github.com/muahwii/OpenMW_NativeLoader/releases/latest) (or build via `.\build.ps1 -Deploy`).

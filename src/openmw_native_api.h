@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <cstddef>
 
-#define OPENMW_NATIVE_API_VERSION 8
+#define OPENMW_NATIVE_API_VERSION 9
 
 typedef void (*OpenMWPluginCmdFn)(const char* channel, const char* payload);
 

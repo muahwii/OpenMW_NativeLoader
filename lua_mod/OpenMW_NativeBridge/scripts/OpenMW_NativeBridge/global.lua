@@ -44,7 +44,32 @@ local api = {
             if fn == nil or list[i] == fn then table.remove(list, i) end
         end
     end,
-    version = 8,
+    version = 9,
+    getLoadedPlugins = function()
+        local out = {}
+        for item in tostring(st().loadedPlugins or ""):gmatch("([^,]+)") do
+            if item ~= "" then out[#out + 1] = item end
+        end
+        return out
+    end,
+    getCareerStats = function()
+        local x = st()
+        return {
+            sessions = tonumber(x.customPluginSessions) or 0,
+            pings = tonumber(x.customPluginPings) or 0,
+            cells = tonumber(x.customPluginCells) or 0,
+            hits = tonumber(x.customPluginHits) or 0,
+            kills = tonumber(x.customPluginKills) or 0,
+            bestHit = tonumber(x.customPluginBestHit) or 0,
+            handshakes = api.getPluginConfigInt("OpenMW_NativeBridge", "linkedHandshakes", 0)
+        }
+    end,
+    triggerHapticPulse = function(intensity, ms)
+        local v = math.max(0.0, math.min(1.0, tonumber(intensity) or 0.5))
+        local d = math.max(20, math.floor(tonumber(ms) or 90))
+        api.rumble(v, v, d)
+        if v >= 0.6 then api.beep(150, math.min(60, d)) end
+    end,
     getPluginConfigInt = function(plg, key, defInt)
         return math.floor(tonumber(api.getPluginConfig(plg, key, tostring(math.floor(tonumber(defInt) or 0)))) or math.floor(tonumber(defInt) or 0))
     end,

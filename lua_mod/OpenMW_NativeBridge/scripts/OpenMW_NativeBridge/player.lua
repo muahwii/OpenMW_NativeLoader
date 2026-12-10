@@ -42,7 +42,32 @@ local api = {
             if fn == nil or list[i] == fn then table.remove(list, i) end
         end
     end,
-    version = 8,
+    version = 9,
+    getLoadedPlugins = function()
+        local out = {}
+        for item in tostring(st().loadedPlugins or ""):gmatch("([^,]+)") do
+            if item ~= "" then out[#out + 1] = item end
+        end
+        return out
+    end,
+    getCareerStats = function()
+        local x = st()
+        return {
+            sessions = tonumber(x.customPluginSessions) or 0,
+            pings = tonumber(x.customPluginPings) or 0,
+            cells = tonumber(x.customPluginCells) or 0,
+            hits = tonumber(x.customPluginHits) or 0,
+            kills = tonumber(x.customPluginKills) or 0,
+            bestHit = tonumber(x.customPluginBestHit) or 0,
+            handshakes = api.getPluginConfigInt("OpenMW_NativeBridge", "linkedHandshakes", 0)
+        }
+    end,
+    triggerHapticPulse = function(intensity, ms)
+        local v = math.max(0.0, math.min(1.0, tonumber(intensity) or 0.5))
+        local d = math.max(20, math.floor(tonumber(ms) or 90))
+        api.rumble(v, v, d)
+        if v >= 0.6 then api.beep(150, math.min(60, d)) end
+    end,
     getPluginConfigInt = function(plg, key, defInt)
         return math.floor(tonumber(api.getPluginConfig(plg, key, tostring(math.floor(tonumber(defInt) or 0)))) or math.floor(tonumber(defInt) or 0))
     end,
@@ -204,7 +229,13 @@ return { interfaceName="OpenMWNative", interface=api,
         end
     end,
     onKeyPress=function(k)
-        if k.code == input.KEY.F8 then
+        if k.code == input.KEY.F6 then
+            local cs = api.getCareerStats()
+            local summary = string.format("Kills: %d | Best Hit: %d DMG | Cells: %d | Sessions: %d", cs.kills, cs.bestHit, cs.cells, cs.sessions)
+            api.beep(660, 65)
+            api.setOverlayBanner(summary, 3500)
+            ui.showMessage("[Career Stats] " .. summary)
+        elseif k.code == input.KEY.F8 then
             local x=st(); api.beep(780,75)
             ui.showMessage(string.format("[Native] Base=%s | %sx%s | RAM=%sMB", tostring(x.exeBase), tostring(x.winW), tostring(x.winH), tostring(x.ramMB)))
         end
@@ -217,7 +248,7 @@ return { interfaceName="OpenMWNative", interface=api,
             local x=st(); local w=api.getWindowMetrics(); local sys=api.getSystemStats()
             local sess = api.getPluginValue("customPluginSessions")
             local pings = api.getPluginValue("customPluginPings")
-            local msg=string.format("[OpenMW_NativeLoader v1.47.0] Loaded=%s Base=%s Res=%dx%d RAM=%dMB Sessions=%s Pings=%s", tostring(x.loaded), tostring(x.exeBase), w.width, w.height, sys.ramMB, sess ~= "" and sess or "0", pings ~= "" and pings or "0")
+            local msg=string.format("[OpenMW_NativeLoader v2.0.0] Loaded=%s Base=%s Res=%dx%d RAM=%dMB Sessions=%s Pings=%s", tostring(x.loaded), tostring(x.exeBase), w.width, w.height, sys.ramMB, sess ~= "" and sess or "0", pings ~= "" and pings or "0")
             ui.showMessage(msg); api.setOverlayBanner("DIAGNOSTIC OK - " .. sys.ramMB .. "MB RAM", 2500)
         end
     end

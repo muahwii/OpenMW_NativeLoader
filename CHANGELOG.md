@@ -1,3 +1,6 @@
+## v2.0.0
+- **Major Release ? SDK v9 (`OPENMW_NATIVE_API_VERSION 9`, 25 C++ symbols, 47 Lua symbols):** Published active `.dll` plugin list (`loadedPlugins`) from `version.dll` on load and hot-reload, added `I.OpenMWNative.getLoadedPlugins()`, `I.OpenMWNative.getCareerStats()`, and `I.OpenMWNative.triggerHapticPulse(intensity, durationMs)` in `player.lua` and `global.lua`, added the **`F6` Career Stats HUD hotkey**, and updated `README.md` with the complete architecture and gameplay guide.
+
 ## v1.50.0
 - **Tactile Gameplay Mechanics (45ms Impact Hitstop, Scaled Rumble, Killstreaks & Personal-Best Hit Records):** Added native 45ms hitstop (`setTargetFps(22)` -> restore) + heavy XInput rumble on `>=15` DMG strikes, persistent `totalDamage`, `bestHit`, and `killCount` tracking in `CustomPluginTemplate.ini`, `milestone_reached` celebratory HUD banners (`NEW RECORD HIT` / `5-KILL STREAK`), and cell-transition HUD banners.
 
