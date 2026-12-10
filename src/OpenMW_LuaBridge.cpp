@@ -2,9 +2,12 @@
 #include <windows.h>
 #include <mmsystem.h>
 #include <cstdio>
+#include <cstring>
 #include <string>
+#include <vector>
 #include <thread>
 #include <atomic>
+#include <fstream>
 #include <shlobj.h>
 #include "openmw_native_api.h"
 
@@ -12,8 +15,68 @@ static const OpenMWPluginAPI* g_api = nullptr;
 static std::atomic<bool> g_run{false};
 static std::thread g_th;
 static int g_reloads = 0;
-static std::string g_mem, g_scan = "0x0";
-static const char* STATE = "C:\\Morrowind Remastered\\mods\\OpenMW_NativeBridge\\native_state.lua";
+static std::string g_mem, g_scan = "0x0", g_logPath, g_statePath;
+
+static uint64_t FileTimeU64(const std::string& path) {
+    WIN32_FILE_ATTRIBUTE_DATA d{};
+    if (!GetFileAttributesExA(path.c_str(), GetFileExInfoStandard, &d)) return 0;
+    return ((uint64_t)d.ftLastWriteTime.dwHighDateTime << 32) | d.ftLastWriteTime.dwLowDateTime;
+}
+
+static std::string DirName(const std::string& path) {
+    size_t pos = path.find_last_of("\\/");
+    return (pos == std::string::npos) ? "." : path.substr(0, pos);
+}
+
+static void DiscoverPaths() {
+    char exeBuf[MAX_PATH] = {0}, docBuf[MAX_PATH] = {0}, usrBuf[MAX_PATH] = {0};
+    GetModuleFileNameA(nullptr, exeBuf, MAX_PATH);
+    std::string exeDir = DirName(exeBuf);
+    SHGetFolderPathA(nullptr, CSIDL_PERSONAL, nullptr, 0, docBuf);
+    GetEnvironmentVariableA("USERPROFILE", usrBuf, MAX_PATH);
+
+    std::vector<std::string> candidates = {
+        exeDir + "\\openmw.log",
+        std::string(docBuf) + "\\My Games\\OpenMW\\openmw.log",
+        std::string(usrBuf) + "\\Documents\\My Games\\OpenMW\\openmw.log",
+        std::string(usrBuf) + "\\OneDrive\\Documents\\My Games\\OpenMW\\openmw.log"
+    };
+
+    std::string rootGuess = DirName(DirName(exeDir));
+    WIN32_FIND_DATAA fd{};
+    HANDLE hFind = FindFirstFileA((rootGuess + "\\profiles\\*").c_str(), &fd);
+    if (hFind != INVALID_HANDLE_VALUE) {
+        do {
+            if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && fd.cFileName[0] != '.') {
+                candidates.push_back(rootGuess + "\\profiles\\" + fd.cFileName + "\\openmw.log");
+            }
+        } while (FindNextFileA(hFind, &fd));
+        FindClose(hFind);
+    }
+
+    uint64_t bestTime = 0;
+    for (const auto& c : candidates) {
+        uint64_t t = FileTimeU64(c);
+        if (t >= bestTime && t > 0) { bestTime = t; g_logPath = c; }
+    }
+    if (g_logPath.empty()) g_logPath = candidates[1];
+
+    std::string cfgPath = DirName(g_logPath) + "\\openmw.cfg";
+    std::ifstream cfg(cfgPath);
+    std::string line;
+    while (std::getline(cfg, line)) {
+        if (line.rfind("data=", 0) == 0 && line.find("OpenMW_NativeBridge") != std::string::npos) {
+            std::string dir = line.substr(5);
+            if (!dir.empty() && dir.front() == '"') dir.erase(0, 1);
+            if (!dir.empty() && (dir.back() == '"' || dir.back() == '\r')) {
+                while (!dir.empty() && (dir.back() == '"' || dir.back() == '\r')) dir.pop_back();
+            }
+            for (char& ch : dir) if (ch == '/') ch = '\\';
+            g_statePath = dir + "\\native_state.lua";
+        }
+    }
+    if (g_statePath.empty()) g_statePath = exeDir + "\\OpenMW_NativeBridge_state.lua";
+}
 
 static std::string Esc(const std::string& s) {
     std::string o;
@@ -47,10 +110,11 @@ static void SetClip(const std::string& s) {
 }
 
 static void WriteState() {
+    if (g_statePath.empty()) return;
     char b[4096];
     snprintf(b, sizeof(b), "return{loaded=true,apiVersion=2,exeBase=\"0x%llX\",reloadCount=%d,clipboard=\"%s\",lastMem=\"%s\",lastScan=\"%s\"}\n",
         (unsigned long long)(g_api ? g_api->exeBase : 0), g_reloads, Esc(GetClip()).c_str(), Esc(g_mem).c_str(), Esc(g_scan).c_str());
-    HANDLE h = CreateFileA(STATE, GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, 0, nullptr);
+    HANDLE h = CreateFileA(g_statePath.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, 0, nullptr);
     if (h != INVALID_HANDLE_VALUE) { DWORD w; WriteFile(h, b, (DWORD)strlen(b), &w, nullptr); CloseHandle(h); }
 }
 
@@ -66,13 +130,11 @@ static std::string ReadMem(uintptr_t rva, size_t n) {
 
 static void Exec(const std::string& c) {
     if (c.rfind("CLIP|", 0) == 0) { SetClip(c.substr(5)); WriteState(); }
-    else if (c == "SYNC") WriteState();
-    else if (c == "RELOAD") { g_reloads++; WriteState(); }
+    else if (c == "SYNC") { DiscoverPaths(); WriteState(); }
+    else if (c == "RELOAD") { g_reloads++; DiscoverPaths(); WriteState(); }
     else if (c == "FLASH") { if (HWND w = GetForegroundWindow()) FlashWindow(w, TRUE); }
-    else if (c.rfind("BEEP|", 0) == 0) {
-        int f = 650, ms = 60;
-        if (sscanf(c.c_str() + 5, "%d|%d", &f, &ms) >= 1) std::thread([f, ms]() { PlaySoundA("SystemAsterisk", NULL, SND_ALIAS | SND_ASYNC); }).detach();
-    } else if (c.rfind("READMEM|", 0) == 0) {
+    else if (c.rfind("BEEP|", 0) == 0) { PlaySoundA("SystemAsterisk", NULL, SND_ALIAS | SND_ASYNC); }
+    else if (c.rfind("READMEM|", 0) == 0) {
         unsigned long long r = 0; size_t n = 4;
         if (sscanf(c.c_str() + 8, "%llx|%zu", &r, &n) >= 1) { g_mem = ReadMem((uintptr_t)r, n); WriteState(); }
     } else if (c.rfind("SCAN|", 0) == 0 && g_api && g_api->FindPattern) {
@@ -82,13 +144,10 @@ static void Exec(const std::string& c) {
 }
 
 static void Loop() {
-    char doc[MAX_PATH] = {0};
-    SHGetFolderPathA(nullptr, CSIDL_PERSONAL, nullptr, 0, doc);
-    std::string log = "C:\\\\Morrowind Remastered\\\\profiles\\\\OpenMW\\\\openmw.log";
     LARGE_INTEGER off{}; bool init = false; uint64_t tSync = 0;
     while (g_run.load()) {
-        if (GetTickCount64() - tSync >= 500) { WriteState(); tSync = GetTickCount64(); }
-        HANDLE h = CreateFileA(log.c_str(), GENERIC_READ, 7, nullptr, OPEN_EXISTING, 0, nullptr);
+        if (GetTickCount64() - tSync >= 500) { DiscoverPaths(); WriteState(); tSync = GetTickCount64(); }
+        HANDLE h = CreateFileA(g_logPath.c_str(), GENERIC_READ, 7, nullptr, OPEN_EXISTING, 0, nullptr);
         if (h != INVALID_HANDLE_VALUE) {
             LARGE_INTEGER sz{};
             if (GetFileSizeEx(h, &sz)) {
@@ -115,8 +174,8 @@ static void Loop() {
 }
 
 extern "C" __declspec(dllexport) bool OpenMWPlugin_Init(const OpenMWPluginAPI* api) {
-    g_api = api; WriteState();
-    if (g_api && g_api->Log) g_api->Log("[OpenMW_LuaBridge] API v2 ready.");
+    g_api = api; DiscoverPaths(); WriteState();
+    if (g_api && g_api->Log) g_api->Log("[OpenMW_LuaBridge] Portable API v2 ready (Log=%s).", g_logPath.c_str());
     g_run.store(true); g_th = std::thread(Loop); return true;
 }
 extern "C" __declspec(dllexport) void OpenMWPlugin_Shutdown() { g_run.store(false); if (g_th.joinable()) g_th.join(); }
