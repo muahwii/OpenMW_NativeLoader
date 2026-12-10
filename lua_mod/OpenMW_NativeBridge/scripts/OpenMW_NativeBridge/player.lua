@@ -42,7 +42,15 @@ local api = {
             if fn == nil or list[i] == fn then table.remove(list, i) end
         end
     end,
-    version = 12,
+    version = 13,
+    peekMemoryRva = function(hexRva, len)
+        local r = tostring(hexRva or "1000"):gsub("^0[xX]", ""):gsub("[^0-9A-Fa-f]", "")
+        api.sendPluginCommand("MEM_PEEK", string.format("%s|%d", r ~= "" and r or "1000", math.max(1, math.min(64, math.floor(tonumber(len) or 16)))))
+    end,
+    getPeInfo = function()
+        local x = st()
+        return { entryRva = x.peEntryRva or "", codeBytes = tonumber(x.peCodeBytes) or 0, sections = x.peSections or "", probeHex = x.probeHex or "" }
+    end,
     spawnPhysicsBody = function(id, x, y, z, vx, vy, vz, grav, groundZ)
         local tag = tostring(id or "proj"):gsub("[^%w_-]", "")
         api.sendPluginCommand("PHYS_SPAWN", string.format("%s|%.1f|%.1f|%.1f|%.1f|%.1f|%.1f|%.1f|%.1f",

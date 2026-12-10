@@ -16,6 +16,7 @@ $flags = @("-O2", "-shared", "-std=c++20", "-Wall", "-Wextra", "-Werror", "-Isrc
 & x86_64-w64-mingw32-g++ @flags src\OpenMW_LuaBridge.cpp @res -o dist\OpenMW_LuaBridge.dll -lxinput -lwinmm; if ($LASTEXITCODE -ne 0) { exit 1 }
 & x86_64-w64-mingw32-g++ @flags src\OpenMW_Overlay.cpp @res -o dist\OpenMW_Overlay.dll -lgdi32 -luser32 -ldwmapi; if ($LASTEXITCODE -ne 0) { exit 1 }
 & x86_64-w64-mingw32-g++ @flags src\OpenMW_PhysicsEngine.cpp @res -o dist\OpenMW_PhysicsEngine.dll; if ($LASTEXITCODE -ne 0) { exit 1 }
+& x86_64-w64-mingw32-g++ @flags src\OpenMW_MemoryLab.cpp @res -o dist\OpenMW_MemoryLab.dll; if ($LASTEXITCODE -ne 0) { exit 1 }
 & x86_64-w64-mingw32-g++ -O2 -std=c++20 -Wall -Wextra -Werror -Isrc -static-libgcc -static-libstdc++ src\OpenMW_NativeMonitor.cpp @res -o dist\OpenMW_NativeMonitor.exe; if ($LASTEXITCODE -ne 0) { exit 1 }
 if (Test-Path "examples\OpenMW_NativeExt.cpp") {
     & x86_64-w64-mingw32-g++ @flags examples\OpenMW_NativeExt.cpp third_party\minhook\src\*.c third_party\minhook\src\hde\*.c -Ithird_party\minhook\include -o dist\examples\OpenMW_NativeExt.dll; if ($LASTEXITCODE -ne 0) { exit 1 }
@@ -25,12 +26,12 @@ if (Test-Path "examples\CustomPluginTemplate.cpp") {
 }
 Get-ChildItem dist -Recurse -Include *.dll,*.exe | ForEach-Object { $h=(Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(); "$h  $($_.Name) ($($_.Length) B)" } | Tee-Object -FilePath dist\SHA256SUMS.txt
 if ($Test) {
-    $abiSrc = "#include <cstddef>`n#include `"openmw_native_api.h`"`nstatic_assert(OPENMW_NATIVE_API_VERSION == 12, `"Expected SDK v12`");`nstatic_assert(offsetof(OpenMWPluginAPI, GetLoadedPluginName) > offsetof(OpenMWPluginAPI, GetPluginConfigInt), `"ABI layout`");`nint main() { OpenMWPluginAPI api{}; api.apiVersion = OPENMW_NATIVE_API_VERSION; return (api.apiVersion == 12) ? 0 : 1; }"
+    $abiSrc = "#include <cstddef>`n#include `"openmw_native_api.h`"`nstatic_assert(OPENMW_NATIVE_API_VERSION == 13, `"Expected SDK v13`");`nstatic_assert(offsetof(OpenMWPluginAPI, GetLoadedPluginName) > offsetof(OpenMWPluginAPI, GetPluginConfigInt), `"ABI layout`");`nint main() { OpenMWPluginAPI api{}; api.apiVersion = OPENMW_NATIVE_API_VERSION; return (api.apiVersion == 13) ? 0 : 1; }"
     Set-Content "dist\_abi_test.cpp" $abiSrc -Encoding UTF8
     & x86_64-w64-mingw32-g++ -O2 -std=c++20 -Wall -Wextra -Werror -Isrc -static-libgcc -static-libstdc++ dist\_abi_test.cpp -o dist\_abi_test.exe; if ($LASTEXITCODE -ne 0) { exit 1 }
     & .\dist\_abi_test.exe; if ($LASTEXITCODE -ne 0) { exit 1 }
     Remove-Item dist\_abi_test.cpp, dist\_abi_test.exe -Force
-    Write-Host "Passed SDK v12 C++20 ABI & struct layout verification!"
+    Write-Host "Passed SDK v13 C++20 ABI & struct layout verification!"
 }
 if ($Package) {
     $ver = if ((Get-Content README.md -Raw) -match 'v(\d+\.\d+\.\d+)') { $Matches[1] } else { "" }
@@ -48,7 +49,7 @@ if ($Package) {
     New-Item -ItemType Directory -Path dist\pkg\OpenMW_Plugins, dist\pkg\sdk, dist\pkg\examples -Force | Out-Null
     Copy-Item dist\version.dll, dist\OpenMW_NativeMonitor.exe, dist\SHA256SUMS.txt, README.md, API_REFERENCE.md, CHANGELOG.md, LICENSE dist\pkg\
     Copy-Item src\openmw_native_api.h dist\pkg\sdk\
-    Copy-Item dist\OpenMW_LuaBridge.dll, dist\OpenMW_Overlay.dll, dist\OpenMW_PhysicsEngine.dll dist\pkg\OpenMW_Plugins\
+    Copy-Item dist\OpenMW_LuaBridge.dll, dist\OpenMW_Overlay.dll, dist\OpenMW_PhysicsEngine.dll, dist\OpenMW_MemoryLab.dll dist\pkg\OpenMW_Plugins\
     Copy-Item lua_mod dist\pkg\ -Recurse
     Copy-Item examples\* dist\pkg\examples\ -Recurse
     if (Test-Path dist\examples\*.dll) { Copy-Item dist\examples\*.dll dist\pkg\examples\ }
@@ -60,7 +61,7 @@ if ($Deploy) {
         if (Test-Path $root) {
             New-Item -ItemType Directory -Path "$root\OpenMW_Plugins" -Force | Out-Null
             Copy-Item dist\version.dll, dist\OpenMW_NativeMonitor.exe "$root\" -Force
-            Copy-Item dist\OpenMW_LuaBridge.dll, dist\OpenMW_Overlay.dll, dist\OpenMW_PhysicsEngine.dll, dist\examples\CustomPluginTemplate.dll "$root\OpenMW_Plugins\" -Force
+            Copy-Item dist\OpenMW_LuaBridge.dll, dist\OpenMW_Overlay.dll, dist\OpenMW_PhysicsEngine.dll, dist\OpenMW_MemoryLab.dll, dist\examples\CustomPluginTemplate.dll "$root\OpenMW_Plugins\" -Force
             Write-Host "Deployed to $root"
         }
     }

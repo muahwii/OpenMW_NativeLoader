@@ -312,10 +312,51 @@ static bool NativeGetLoadedPluginName(size_t index, char* outBuf, size_t bufSize
     outBuf[bufSize - 1] = 0;
     return true;
 }
+
+static std::string g_crashLogPath;
+static LONG CALLBACK NativeVehHandler(PEXCEPTION_POINTERS ep) {
+    if (!ep || !ep->ExceptionRecord || !ep->ContextRecord) return EXCEPTION_CONTINUE_SEARCH;
+    DWORD code = ep->ExceptionRecord->ExceptionCode;
+    if (code != EXCEPTION_ACCESS_VIOLATION && code != EXCEPTION_ILLEGAL_INSTRUCTION &&
+        code != EXCEPTION_INT_DIVIDE_BY_ZERO && code != EXCEPTION_STACK_OVERFLOW) {
+        return EXCEPTION_CONTINUE_SEARCH;
+    }
+    uintptr_t rip = (uintptr_t)ep->ContextRecord->Rip;
+    HMODULE hMod = nullptr;
+    char modPath[MAX_PATH] = "unknown";
+    uintptr_t rva = rip;
+    if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCSTR)rip, &hMod) && hMod) {
+        GetModuleFileNameA(hMod, modPath, MAX_PATH);
+        rva = rip - (uintptr_t)hMod;
+    }
+    const char* mname = strrchr(modPath, '\\') ? (strrchr(modPath, '\\') + 1) : modPath;
+    void* frames[16]{};
+    USHORT nFrames = CaptureStackBackTrace(0, 16, frames, nullptr);
+    if (!g_crashLogPath.empty()) {
+        if (FILE* cf = _fsopen(g_crashLogPath.c_str(), "a", _SH_DENYNO)) {
+            SYSTEMTIME st; GetLocalTime(&st);
+            fprintf(cf, "\n=== [VEH CRASH GUARD %04d-%02d-%02d %02d:%02d:%02d] Code=0x%08lX ===\n",
+                st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond, code);
+            fprintf(cf, "Fault Module: %s | RIP=0x%llX | RVA=0x%llX\n", mname, (unsigned long long)rip, (unsigned long long)rva);
+            fprintf(cf, "RAX=0x%llX RBX=0x%llX RCX=0x%llX RDX=0x%llX RSP=0x%llX\n",
+                (unsigned long long)ep->ContextRecord->Rax, (unsigned long long)ep->ContextRecord->Rbx,
+                (unsigned long long)ep->ContextRecord->Rcx, (unsigned long long)ep->ContextRecord->Rdx,
+                (unsigned long long)ep->ContextRecord->Rsp);
+            for (USHORT i = 0; i < nFrames; ++i) fprintf(cf, "  #%02u: 0x%llX\n", i, (unsigned long long)(uintptr_t)frames[i]);
+            fclose(cf);
+        }
+    }
+    char rvaStr[32]{}; snprintf(rvaStr, sizeof(rvaStr), "0x%llX", (unsigned long long)rva);
+    NativeSetSharedState("lastFaultMod", mname);
+    NativeSetSharedState("lastFaultRva", rvaStr);
+    Log("[VEH CrashGuard] Caught 0x%08lX in %s (RVA 0x%llX)", code, mname, (unsigned long long)rva);
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+
 static DWORD WINAPI Loader(LPVOID) {
     char ex[MAX_PATH]; GetModuleFileNameA(nullptr, ex, MAX_PATH);
     std::string dir(ex); dir = dir.substr(0, dir.find_last_of("\\/"));
-    g_log = _fsopen((dir + "\\OpenMW_NativeLoader.log").c_str(), "w", _SH_DENYNO);
+    g_crashLogPath = dir + "\\OpenMW_CrashGuard.log"; AddVectoredExceptionHandler(1, NativeVehHandler); g_log = _fsopen((dir + "\\OpenMW_NativeLoader.log").c_str(), "w", _SH_DENYNO);
     MODULEINFO mi{};
     if (GetModuleInformation(GetCurrentProcess(), GetModuleHandleA(nullptr), &mi, sizeof(mi))) { g_base = (uintptr_t)mi.lpBaseOfDll; g_sz = mi.SizeOfImage; }
     Log("=== OpenMW Native Plugin Loader v0.3-wip (Hot-Reload) ===");

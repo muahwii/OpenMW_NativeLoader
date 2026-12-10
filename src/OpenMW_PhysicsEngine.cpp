@@ -32,7 +32,7 @@ static void OnSpawn(const char*, const char* pay) {
     if (!pay) return;
     char id[64] = "body";
     double x = 0, y = 0, z = 120, vx = 0, vy = 450, vz = 220, gr = -680.0, gz = 0.0;
-    sscanf(pay, "%63[^|]|%lf|%lf|%lf|%lf|%lf|%lf|%lf|%lf", id, &x, &y, &z, &vx, &vy, &vz, &gr, &gz);
+    if (sscanf(pay, "%63[^|]|%lf|%lf|%lf|%lf|%lf|%lf|%lf|%lf", id, &x, &y, &z, &vx, &vy, &vz, &gr, &gz) < 1) return;
     std::lock_guard<std::mutex> lk(g_mtx);
     for (auto& b : g_bodies) {
         if (b.id == id) { b = PhysBody{id, x, y, z, vx, vy, vz, gr, gz, 0, true}; return; }
@@ -93,7 +93,7 @@ static void SimLoop() {
                     if (activeCnt <= 24) {
                         if (!radar.empty()) radar += ",";
                         char item[96]{};
-                        snprintf(item, sizeof(item), "%s:%.0f:%.0f:%.0f:%.0f:%.0f", b.id.c_str(), b.x - g_px, b.y - g_py, b.z - g_pz, b.vx, b.vy);
+                        snprintf(item, sizeof(item), "%.24s:%.0f:%.0f:%.0f:%.0f:%.0f", b.id.c_str(), b.x - g_px, b.y - g_py, b.z - g_pz, b.vx, b.vy);
                         radar += item;
                     }
                 }

@@ -1,3 +1,6 @@
+## v2.5.0
+- **x64 Vectored Exception Handler (VEH) Crash-Guard & Live PE/RVA Memory Lab (`OpenMW_MemoryLab.dll` ? SDK v13, 56 Lua Symbols):** Added `AddVectoredExceptionHandler` in `version.cpp` capturing faulting module, RVA, CPU registers, and 16-frame stack backtraces to `OpenMW_CrashGuard.log`, added `OpenMW_MemoryLab.dll` for live 64-bit PE header parsing (`peEntryRva`, `peSections`) and RVA machine-code byte inspection (`MEM_PEEK` / `peekMemoryRva` / `getPeInfo`), and resolved `-Werror` formatting warnings in `OpenMW_PhysicsEngine.cpp`.
+
 ## v2.4.0
 - **120 Hz Native C++20 Physics & Spatial Radar Engine (`OpenMW_PhysicsEngine.dll` ? SDK v12, 54 Lua Symbols):** Added multi-threaded 120 Hz rigid-body ballistic trajectory & collision solver (`PHYS_SPAWN`, `PHYS_IMPULSE`, `PHYS_PLAYER`, `PHYS_CLEAR`), Lua APIs (`spawnPhysicsBody`, `applyPhysicsImpulse`, `getPhysicsSnapshot`), `physics_impact` event callbacks, and live spatial radar telemetry (`physRadar`, `physBodies`, `physStepUs`) in `Local\OpenMW_PluginState`.
 

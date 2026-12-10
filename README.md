@@ -1,10 +1,11 @@
-# OpenMW_NativeLoader (v2.4.0)
+# OpenMW_NativeLoader (v2.5.0)
 
-Native Windows x64 plugin loader (`version.dll` proxy), two-way OpenMW-Lua <-> C++20 bridge (`SDK v12`), transparent GDI+ overlay HUD, and live console inspector (`OpenMW_NativeMonitor.exe`) for **OpenMW 0.49, 0.50, and 0.51+**.
+Native Windows x64 plugin loader (`version.dll` proxy), two-way OpenMW-Lua <-> C++20 bridge (`SDK v13`), transparent GDI+ overlay HUD, and live console inspector (`OpenMW_NativeMonitor.exe`) for **OpenMW 0.49, 0.50, and 0.51+**.
 
 ## Core Architecture
-- **`version.dll` (Proxy Loader & SDK v12 Host):** Loads native C++20 `.dll` plugins from `OpenMW_Plugins\` with shadow-copy hot-reload (`reload.flag`) and exports `25` C++ SDK functions (`openmw_native_api.h`).
+- **`version.dll` (Proxy Loader & SDK v13 Host):** Loads native C++20 `.dll` plugins from `OpenMW_Plugins\` with shadow-copy hot-reload (`reload.flag`) and exports `25` C++ SDK functions (`openmw_native_api.h`).
 - **`OpenMW_LuaBridge.dll` + `lua_mod\OpenMW_NativeBridge` (`47` Lua Methods):** Shared-memory IPC + reactive `I.OpenMWNative.onEvent` router linking C++ plugins, `GLOBAL`/`PLAYER` scripts, and the HUD.
+- **`OpenMW_MemoryLab.dll` & x64 VEH Crash-Guard:** Live PE section mapper, RVA hex byte prober (`MEM_PEEK`), and Vectored Exception Handler (`OpenMW_CrashGuard.log`) with 16-frame stack backtraces.
 - **`OpenMW_PhysicsEngine.dll` (120 Hz Native C++20 Physics & Spatial Radar Engine):** Multi-threaded rigid-body ballistic solver, spatial radar telemetry (`physRadar`), and native `physics_impact` event emitter.
 - **`OpenMW_Overlay.dll` (Transparent GDI+ HUD):** Real-time FPS sparkline, frame-time telemetry CSV recorder (`F11`), dual plugin progress bars, event toasts, and customizable hex hotkeys (`overlay_config.ini`).
 - **`OpenMW_NativeMonitor.exe` (5-View Live Console Inspector):** Real-time memory map inspector, live `PLGCMD` dispatcher, event ring viewer, and on-disk `.ini` editor.
