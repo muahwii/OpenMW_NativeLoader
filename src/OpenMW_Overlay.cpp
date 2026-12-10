@@ -14,9 +14,11 @@ static HANDLE g_th = nullptr; static HWND g_ovWnd = nullptr;
 static int g_lastOvTog = -1, g_ovPosX = 18, g_ovPosY = 18, g_fpsIdx = 0, g_vkTog = VK_F7, g_vkThm = VK_F8, g_vkCor = VK_F9, g_vkMin = VK_F10;
 static COLORREF g_accent = RGB(64, 180, 255); static double g_fpsHist[60]{};
 static const COLORREF kThemes[5] = { RGB(64,180,255), RGB(245,195,65), RGB(80,240,140), RGB(245,85,95), RGB(185,120,255) };
+static uint64_t g_cfgMtime = 0;
 static void GetCfgPath(char* out, size_t sz) { GetModuleFileNameA(nullptr, out, (DWORD)sz); if (char* sl = strrchr(out, 92)) strcpy(sl + 1, "OpenMW_Plugins\\overlay_config.ini"); }
-static void SaveConfig() { char cfg[MAX_PATH]{}; GetCfgPath(cfg, MAX_PATH); if (FILE* f = fopen(cfg, "wb")) { fprintf(f, "visible=%d\r\ntheme=%d\r\ncorner=%d\r\nmini=%d\r\nkeyToggle=0x%X\r\nkeyTheme=0x%X\r\nkeyCorner=0x%X\r\nkeyMini=0x%X\r\n", g_visible.load()?1:0, g_themeIdx.load(), g_cornerIdx.load(), g_mini.load()?1:0, g_vkTog, g_vkThm, g_vkCor, g_vkMin); fclose(f); } }
-static void LoadConfig() { char cfg[MAX_PATH]{}; GetCfgPath(cfg, MAX_PATH); if (FILE* f = fopen(cfg, "rb")) { char buf[512]{}; size_t n = fread(buf, 1, sizeof(buf)-1, f); buf[n]=0; fclose(f); int v=1,t=0,c=0,m=0; unsigned int kt=0,kth=0,kc=0,km=0; if(const char* s=strstr(buf,"visible="))v=atoi(s+8); if(const char* s=strstr(buf,"theme="))t=atoi(s+6); if(const char* s=strstr(buf,"corner="))c=atoi(s+7); if(const char* s=strstr(buf,"mini="))m=atoi(s+5); if(const char* s=strstr(buf,"keyToggle="))sscanf(s+10,"%x",&kt); if(const char* s=strstr(buf,"keyTheme="))sscanf(s+9,"%x",&kth); if(const char* s=strstr(buf,"keyCorner="))sscanf(s+10,"%x",&kc); if(const char* s=strstr(buf,"keyMini="))sscanf(s+8,"%x",&km); g_visible.store(v!=0); g_mini.store(m!=0); if(t>=0&&t<5){g_themeIdx.store(t);g_accent=kThemes[t];} if(c>=0&&c<4)g_cornerIdx.store(c); if(kt>0&&kt<255)g_vkTog=(int)kt; if(kth>0&&kth<255)g_vkThm=(int)kth; if(kc>0&&kc<255)g_vkCor=(int)kc; if(km>0&&km<255)g_vkMin=(int)km; } else { SaveConfig(); } }
+static uint64_t GetCfgMtime(const char* cfg) { WIN32_FILE_ATTRIBUTE_DATA fad{}; if (!GetFileAttributesExA(cfg, GetFileExInfoStandard, &fad)) return 0; ULARGE_INTEGER ft{}; ft.LowPart = fad.ftLastWriteTime.dwLowDateTime; ft.HighPart = fad.ftLastWriteTime.dwHighDateTime; return ft.QuadPart; }
+static void SaveConfig() { char cfg[MAX_PATH]{}; GetCfgPath(cfg, MAX_PATH); if (FILE* f = fopen(cfg, "wb")) { fprintf(f, "visible=%d\r\ntheme=%d\r\ncorner=%d\r\nmini=%d\r\nkeyToggle=0x%X\r\nkeyTheme=0x%X\r\nkeyCorner=0x%X\r\nkeyMini=0x%X\r\n", g_visible.load()?1:0, g_themeIdx.load(), g_cornerIdx.load(), g_mini.load()?1:0, g_vkTog, g_vkThm, g_vkCor, g_vkMin); fclose(f); g_cfgMtime = GetCfgMtime(cfg); } }
+static void LoadConfig() { char cfg[MAX_PATH]{}; GetCfgPath(cfg, MAX_PATH); if (FILE* f = fopen(cfg, "rb")) { char buf[512]{}; size_t n = fread(buf, 1, sizeof(buf)-1, f); buf[n]=0; fclose(f); g_cfgMtime = GetCfgMtime(cfg); int v=1,t=0,c=0,m=0; unsigned int kt=0,kth=0,kc=0,km=0; if(const char* s=strstr(buf,"visible="))v=atoi(s+8); if(const char* s=strstr(buf,"theme="))t=atoi(s+6); if(const char* s=strstr(buf,"corner="))c=atoi(s+7); if(const char* s=strstr(buf,"mini="))m=atoi(s+5); if(const char* s=strstr(buf,"keyToggle="))sscanf(s+10,"%x",&kt); if(const char* s=strstr(buf,"keyTheme="))sscanf(s+9,"%x",&kth); if(const char* s=strstr(buf,"keyCorner="))sscanf(s+10,"%x",&kc); if(const char* s=strstr(buf,"keyMini="))sscanf(s+8,"%x",&km); g_visible.store(v!=0); g_mini.store(m!=0); if(t>=0&&t<5){g_themeIdx.store(t);g_accent=kThemes[t];} if(c>=0&&c<4)g_cornerIdx.store(c); if(kt>0&&kt<255)g_vkTog=(int)kt; if(kth>0&&kth<255)g_vkThm=(int)kth; if(kc>0&&kc<255)g_vkCor=(int)kc; if(km>0&&km<255)g_vkMin=(int)km; } else { SaveConfig(); } }
 static HWND FindOpenMWWindow() { for (HWND h = GetTopWindow(nullptr); h; h = GetNextWindow(h, GW_HWNDNEXT)) { if (h == g_ovWnd || !IsWindowVisible(h) || IsIconic(h)) continue; DWORD wp = 0; GetWindowThreadProcessId(h, &wp); if (wp == GetCurrentProcessId()) { RECT rc{}; GetClientRect(h, &rc); if (rc.right - rc.left >= 640 && rc.bottom - rc.top >= 480) return h; } } return nullptr; }
 static void ParseFrame(double& fpsOut, double& msOut) {
     static ULONGLONG prevFrames = 0, prevTick = 0; static double lastFps = 0.0, lastMs = 0.0; ULONGLONG curTick = GetTickCount64(); bool gotEngine = false; char logDir[MAX_PATH]{};
@@ -58,7 +60,7 @@ static void RenderLayered(HWND hwnd, int x, int y, int W, int H, bool mini) {
         char mline[128]; snprintf(mline, sizeof(mline), "FPS:%4.0f | %4.0fpx/s | %dMB [F10]", fps, spd, ram);
         SetTextColor(mem, g_accent); TextOutA(mem, 8, 6, mline, (int)strlen(mline));
     } else {
-        SetTextColor(mem, g_accent); const char* hdr = "OpenMW_NativeLoader v1.22.0 [Hotkeys]"; TextOutA(mem, 10, 8, hdr, (int)strlen(hdr));
+        SetTextColor(mem, g_accent); const char* hdr = "OpenMW_NativeLoader v1.23.0 [Hotkeys]"; TextOutA(mem, 10, 8, hdr, (int)strlen(hdr));
         char line1[128], line2[128]; snprintf(line1, sizeof(line1), "FPS:%4.1f (%.1fms) | %dMB | Rel:%d", fps, fms, ram, rel); snprintf(line2, sizeof(line2), "Flick: %5.0f px/s (Peak %4.0f)", spd, holdSpd);
         SetTextColor(mem, RGB(230, 240, 250)); TextOutA(mem, 10, 28, line1, (int)strlen(line1)); TextOutA(mem, 10, 48, line2, (int)strlen(line2));
         const int bx = 250, bw = 134; int barW = (int)((spd > 4000.0 ? 4000.0 : spd) / 4000.0 * bw); int peakX = bx + (int)((holdSpd > 4000.0 ? 4000.0 : holdSpd) / 4000.0 * (bw - 2));
@@ -81,8 +83,9 @@ static DWORD WINAPI OverlayThread(LPVOID) {
     LoadConfig();
     WNDCLASSA wc{}; wc.lpfnWndProc = OvProc; wc.hInstance = GetModuleHandleA(nullptr); wc.lpszClassName = "OpenMW_NativeOverlayULW"; RegisterClassA(&wc);
     g_ovWnd = CreateWindowExA(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, wc.lpszClassName, "OpenMW Native Overlay", WS_POPUP, 24, 24, 396, 126, nullptr, nullptr, wc.hInstance, nullptr);
-    uint64_t lastPaint = 0; bool wasShown = false;
+    uint64_t lastPaint = 0, lastCfgCheck = 0; bool wasShown = false;
     while (g_run.load()) {
+        if (GetTickCount64() - lastCfgCheck >= 500) { lastCfgCheck = GetTickCount64(); char cfg[MAX_PATH]{}; GetCfgPath(cfg, MAX_PATH); uint64_t mt = GetCfgMtime(cfg); if (mt != 0 && mt != g_cfgMtime) LoadConfig(); }
         static bool a7=false,a8=false,a9=false,a10=false;
         bool d7=(GetAsyncKeyState(g_vkTog)&0x8000)!=0, d8=(GetAsyncKeyState(g_vkThm)&0x8000)!=0, d9=(GetAsyncKeyState(g_vkCor)&0x8000)!=0, d10=(GetAsyncKeyState(g_vkMin)&0x8000)!=0;
         if(d7&&!a7){ g_visible.store(!g_visible.load()); SaveConfig(); } a7=d7;

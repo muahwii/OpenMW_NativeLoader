@@ -1,3 +1,6 @@
+## v1.23.0 - 2026-12-10
+- Added automatic overlay_config.ini mtime hot-reloading (polled every 500 ms with write-back loop suppression) in OpenMW_Overlay.dll so manual edits to hotkeys, theme, corner, or mini mode apply live in-game without restarting OpenMW.
+
 ## v1.22.0 - 2026-12-10
 - Upgraded C++ SDK to OPENMW_NATIVE_API_VERSION 4 (RegisterCommandListener and UnregisterCommandListener via Local\OpenMW_PluginCmd) and added I.OpenMWNative.sendPluginCommand(channel, payload) (ersion = 4) for full two-way Lua <-> C++ plugin messaging.
 
