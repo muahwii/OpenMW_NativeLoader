@@ -18,7 +18,7 @@ jobs:
       - name: Package Release Zip
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Path pkg\OpenMW_Plugins -Force | Out-Null
+          New-Item -ItemType Directory -Path pkg\OpenMW_Plugins, pkg\sdk -Force | Out-Null; Copy-Item src\openmw_native_api.h pkg\sdk\; Copy-Item dist\SHA256SUMS.txt pkg\
           Copy-Item dist\version.dll pkg\
           Copy-Item dist\OpenMW_LuaBridge.dll, dist\OpenMW_Overlay.dll pkg\OpenMW_Plugins\
           Copy-Item lua_mod, README.md, API_REFERENCE.md, LICENSE pkg\ -Recurse; New-Item -ItemType Directory -Path pkg\examples -Force | Out-Null; Copy-Item examples\* pkg\examples\ -Recurse; if (Test-Path dist\examples\*.dll) { Copy-Item dist\examples\*.dll pkg\examples\ }
@@ -32,5 +32,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: OpenMW_NativeLoader-win64.zip
+          files: |
+            OpenMW_NativeLoader-win64.zip
+            dist/SHA256SUMS.txt
           generate_release_notes: true
