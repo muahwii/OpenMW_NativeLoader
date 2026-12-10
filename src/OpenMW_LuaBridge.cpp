@@ -16,7 +16,7 @@ static const OpenMWPluginAPI* g_api = nullptr;
 static std::atomic<bool> g_run{false};
 static std::thread g_th;
 static int g_reloads = 0;
-static std::string g_mem, g_scan = "0x0", g_logPath, g_statePath; static double g_peakMouseSpd = 0.0, g_lastMouseDx = 0.0, g_lastMouseDy = 0.0; static uint64_t g_qpcUs = 0;
+static std::string g_mem, g_scan = "0x0", g_logPath, g_statePath, g_lastWritten; static HANDLE g_hMap = nullptr; static char* g_pMap = nullptr; static double g_peakMouseSpd = 0.0, g_lastMouseDx = 0.0, g_lastMouseDy = 0.0; static uint64_t g_qpcUs = 0;
 
 static uint64_t FileTimeU64(const std::string& path) {
     WIN32_FILE_ATTRIBUTE_DATA d{};
@@ -111,10 +111,10 @@ static void SetClip(const std::string& s) {
 }
 
 static void WriteState() {
-    if (g_statePath.empty()) return;
+    if (g_statePath.empty()) return; if (!g_hMap) { g_hMap = CreateFileMappingA(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, 4096, "Local\\OpenMW_NativeBridge"); if (g_hMap) g_pMap = (char*)MapViewOfFile(g_hMap, FILE_MAP_ALL_ACCESS, 0, 0, 4096); }
     char b[4096];
     snprintf(b, sizeof(b), "loaded=1\napiVersion=2\nexeBase=0x%llX\nreloadCount=%d\nclipboard=%s\nlastMem=%s\nlastScan=%s\nqpcUs=%llu\nmouseDx=%.1f\nmouseDy=%.1f\nmousePeakSpd=%.1f\n", (unsigned long long)(g_api ? g_api->exeBase : 0), g_reloads, Esc(GetClip()).c_str(), Esc(g_mem).c_str(), Esc(g_scan).c_str(), (unsigned long long)g_qpcUs, g_lastMouseDx, g_lastMouseDy, g_peakMouseSpd); g_peakMouseSpd *= 0.65;
-    HANDLE h = CreateFileA(g_statePath.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, 0, nullptr);
+    if (g_pMap) { strncpy(g_pMap, b, 4095); g_pMap[4095] = 0; } std::string cur(b); if (cur == g_lastWritten) return; g_lastWritten = cur; HANDLE h = CreateFileA(g_statePath.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, 0, nullptr);
     if (h != INVALID_HANDLE_VALUE) { DWORD w; WriteFile(h, b, (DWORD)strlen(b), &w, nullptr); CloseHandle(h); }
 }
 
@@ -178,4 +178,4 @@ extern "C" __declspec(dllexport) bool OpenMWPlugin_Init(const OpenMWPluginAPI* a
     if (g_api && g_api->Log) g_api->Log("[OpenMW_LuaBridge] Portable API v2 ready (Log=%s).", g_logPath.c_str());
     g_run.store(true); g_th = std::thread(Loop); return true;
 }
-extern "C" __declspec(dllexport) void OpenMWPlugin_Shutdown() { g_run.store(false); if (g_th.joinable()) g_th.join(); }
+extern "C" __declspec(dllexport) void OpenMWPlugin_Shutdown() { g_run.store(false); if (g_th.joinable()) g_th.join(); if (g_pMap) { UnmapViewOfFile(g_pMap); g_pMap = nullptr; } if (g_hMap) { CloseHandle(g_hMap); g_hMap = nullptr; } }
