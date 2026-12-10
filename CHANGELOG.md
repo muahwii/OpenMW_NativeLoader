@@ -1,3 +1,6 @@
+## v1.45.0
+- **SDK v8 Atomic Integer Config Counter (`IncrementPluginConfigInt` / `incrementPluginConfigInt`):** Upgraded `OPENMW_NATIVE_API_VERSION` to `8` (`25` C++ symbols, `42` Lua symbols) with `IncrementPluginConfigInt(pluginName, key, delta, defaultVal)` in C++ and `I.OpenMWNative.incrementPluginConfigInt(pluginName, key, delta, defaultInt)` in Lua.
+
 ﻿## v1.44.0
 - **SDK v7 Typed Config & Runtime Plugin Introspection (GetPluginConfigInt, SetPluginConfigInt, GetLoadedPluginCount, GetLoadedPluginName):** Upgraded OPENMW_NATIVE_API_VERSION to 7 (24 C++ symbols, 41 Lua symbols) with typed integer INI helpers and sibling .dll plugin discovery.
 
@@ -169,4 +172,5 @@
 - Added Releases download badge, F7/F8/F9 hotkey guide, and API_REFERENCE link to README.md.
 
 ## v1.12.0 - 2026-12-10
-- Added F10 compact Mini-HUD mode (268x28 single-line bar) and live process amMB readout to OpenMW_Overlay.dll, persisted in overlay_config.ini.
+- Added F10 compact Mini-HUD mode (268x28 single-line bar) and live process 
+amMB readout to OpenMW_Overlay.dll, persisted in overlay_config.ini.

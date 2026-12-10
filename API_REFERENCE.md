@@ -1,4 +1,4 @@
-# OpenMW_NativeLoader API Reference (v1.44.0)
+# OpenMW_NativeLoader API Reference (v1.45.0)
 
 Build native Windows x64 C++20 plugins and two-way OpenMW-Lua integrations without modifying or recompiling `openmw.exe`.
 
@@ -41,8 +41,8 @@ return {
 | | `setOverlayBanner(txt, ms)` | `txt: string, ms?: number` | Displays a timed alert banner on the HUD (`OV_BANNER`). |
 | | `setOverlayConfig(x, y, hexRgb)` | `x, y: number, hexRgb: string` | Moves HUD offset and sets hex RGB accent (`OV_CFG`). |
 | **Hardware & OS** | `beep(f, ms)` | `f?: number, ms?: number` | Plays a Win32 tone (`hz`, duration `ms`). |
-| | `playSoundFile(path, vol)` | `path: string, vol?: number` | Plays external audio via MCI (`vol` `0.0`–`1.0`). |
-| | `rumble(l, r, ms)` | `l, r?: number, ms?: number` | Triggers XInput controller vibration (`0.0`–`1.0`). |
+| | `playSoundFile(path, vol)` | `path: string, vol?: number` | Plays external audio via MCI (`vol` `0.0``1.0`). |
+| | `rumble(l, r, ms)` | `l, r?: number, ms?: number` | Triggers XInput controller vibration (`0.0``1.0`). |
 | | `flashWindow()` | `()` | Flashes the OpenMW taskbar icon when unfocused. |
 | | `isKeyDown(name)` | `name: string -> boolean` | Polls async key state (e.g. `"F7"`, `"SHIFT"`, `"SPACE"`). |
 | | `getClipboard()` | `-> string` | Reads current Windows clipboard text. |
@@ -59,7 +59,7 @@ return {
 | | `reloadPlugins()` | `()` | Triggers plugin discovery and shadow-copy reload (`RELOAD_DLLS`). |
 
 ### Overlay HUD Configuration (`OpenMW_Plugins\overlay_config.ini`)
-Created automatically next to `OpenMW_Overlay.dll` and persisted whenever HUD controls are toggled. Virtual-key codes use standard Win32 hex values (`0x01`–`0xFE`):
+Created automatically next to `OpenMW_Overlay.dll` and persisted whenever HUD controls are toggled. Virtual-key codes use standard Win32 hex values (`0x01``0xFE`):
 
 ```ini
 visible=1
@@ -73,8 +73,8 @@ keyMini=0x79
 ```
 
 - `keyToggle` (default `0x76` / `F7`): Show/hide the HUD overlay.
-- `keyTheme` (default `0x77` / `F8`): Cycle through 5 accent color themes (`0`–`4`).
-- `keyCorner` (default `0x78` / `F9`): Snap HUD across 4 screen corners (`0`–`3`).
+- `keyTheme` (default `0x77` / `F8`): Cycle through 5 accent color themes (`0``4`).
+- `keyCorner` (default `0x78` / `F9`): Snap HUD across 4 screen corners (`0``3`).
 - `keyMini` (default `0x79` / `F10`): Toggle compact Mini-HUD mode (`0` = full sparkline + flick bar, `1` = compact FPS/RAM bar).
 
 ## 2. Writing a Native C++20 Plugin (`sdk/openmw_native_api.h`)
@@ -158,27 +158,27 @@ Get-Content .\SHA256SUMS.txt
 - `widgetKey` / `widgetLabel` / `widgetMax`: Binds slot 1 on the HUD to a `Local\OpenMW_PluginState` key (renders a live progress bar when `widgetMax > 0`).
 - `widgetKey2` / `widgetLabel2` / `widgetMax2`: Binds slot 2 on the HUD to a second `Local\OpenMW_PluginState` key (500 ms mtime hot-reloaded).
 
-## SDK v6 Persistent Plugin Config & Overlay Toast (v1.44.0)
+## SDK v6 Persistent Plugin Config & Overlay Toast (v1.45.0)
 - **GetPluginConfig(pluginName, key, defaultVal, outBuf, bufSize)**: Reads key=value from OpenMW_Plugins\<pluginName>.ini into outBuf (falling back to defaultVal).
 - **SetPluginConfig(pluginName, key, value)**: Atomically updates or appends key=value in OpenMW_Plugins\<pluginName>.ini.
 - **Overlay Event Ring Toast (showEventToast=1)**: OpenMW_Overlay.dll monitors Local\OpenMW_PluginEvent and displays new [channel] payload events on the HUD for 3 seconds.
 
-## Lua SDK v6 Plugin Config Helpers (v1.44.0)
+## Lua SDK v6 Plugin Config Helpers (v1.45.0)
 - **I.OpenMWNative.getPluginConfig(pluginName, key, defaultVal)**: Reads key from OpenMW_Plugins\<pluginName>.ini via shared state cache (triggering an async PLGCFG_GET load on first access and returning defaultVal until populated).
 - **I.OpenMWNative.setPluginConfig(pluginName, key, value)**: Persists key=value into OpenMW_Plugins\<pluginName>.ini via PLGCFG_SET and updates cfg_<pluginName>_<key> immediately.
 
-## Native Hotkey-to-PLGCMD Bindings (v1.44.0)
+## Native Hotkey-to-PLGCMD Bindings (v1.45.0)
 - **I.OpenMWNative.bindKeyCommand(hexVk, channel, payload)**: Writes indKey=<hexVk> and indCmd=<channel>|<payload> into OpenMW_Plugins\overlay_config.ini so OpenMW_Overlay.dll dispatches PLGCMD directly on key press with zero Lua polling overhead.
 
-## Overlay CSV Telemetry Recorder (F11 / keyRecord) (v1.44.0)
+## Overlay CSV Telemetry Recorder (F11 / keyRecord) (v1.45.0)
 - **keyRecord=0x7A (VK_F11)**: Toggles live 250 ms CSV frame-time & telemetry recording ([REC|Toast:ON/OFF] HUD indicator) to OpenMW_Plugins\overlay_telemetry.csv (	imestamp_ms,fps,frame_ms,ram_mb,flick_px_s).
 
-## Lua Telemetry Recording Control (v1.44.0)
+## Lua Telemetry Recording Control (v1.45.0)
 - **I.OpenMWNative.startTelemetryRecording()**: Starts 250 ms CSV frame-time recording in OpenMW_Overlay.dll ([REC] HUD indicator).
 - **I.OpenMWNative.stopTelemetryRecording()**: Stops active CSV frame-time recording.
 - **I.OpenMWNative.clearTelemetryLog()**: Truncates OpenMW_Plugins\overlay_telemetry.csv back to a clean CSV header row.
 
-## SDK v7 Typed Config & Plugin Introspection (v1.44.0)
-- **GetPluginConfigInt(pluginName, key, defaultVal) / SetPluginConfigInt(pluginName, key, value)**: Typed integer helpers over OpenMW_Plugins\<pluginName>.ini.
+## SDK v7 Typed Config & Plugin Introspection (v1.45.0)
+- **GetPluginConfigInt(pluginName, key, defaultVal) / SetPluginConfigInt(pluginName, key, value) / IncrementPluginConfigInt(pluginName, key, delta, defaultVal)**: Typed integer read, write, and atomic counter helpers over OpenMW_Plugins\<pluginName>.ini (SDK v8).
 - **GetLoadedPluginCount() / GetLoadedPluginName(index, outBuf, bufSize)**: Enumerate active shadow-loaded native .dll plugins at runtime.
-- **I.OpenMWNative.getPluginConfigInt(pluginName, key, defaultInt) / I.OpenMWNative.setPluginConfigInt(pluginName, key, intVal)**: Lua SDK v7 typed integer config helpers (41 Lua symbols).
+- **I.OpenMWNative.getPluginConfigInt(pluginName, key, defaultInt) / I.OpenMWNative.setPluginConfigInt(pluginName, key, intVal) / I.OpenMWNative.incrementPluginConfigInt(pluginName, key, delta, defaultInt)**: Lua SDK v8 typed integer config and counter helpers (42 Lua symbols).

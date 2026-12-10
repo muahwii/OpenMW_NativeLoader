@@ -18,12 +18,17 @@ local KEY_MAP = {
 }
 local lastEvtSeq = 0
 local api = {
-    version = 7,
+    version = 8,
     getPluginConfigInt = function(plg, key, defInt)
         return math.floor(tonumber(api.getPluginConfig(plg, key, tostring(math.floor(tonumber(defInt) or 0)))) or math.floor(tonumber(defInt) or 0))
     end,
     setPluginConfigInt = function(plg, key, intVal)
         api.setPluginConfig(plg, key, tostring(math.floor(tonumber(intVal) or 0)))
+    end,
+    incrementPluginConfigInt = function(plg, key, delta, defInt)
+        local nxt = api.getPluginConfigInt(plg, key, defInt) + math.floor(tonumber(delta) or 1)
+        api.setPluginConfigInt(plg, key, nxt)
+        return nxt
     end,
     startTelemetryRecording = function() cmd("TEL_START") end,
     stopTelemetryRecording = function() cmd("TEL_STOP") end,
