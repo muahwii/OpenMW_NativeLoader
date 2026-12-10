@@ -1,4 +1,7 @@
-﻿## v1.35.0
+﻿## v1.36.0
+- **Monitor [K] Clear Log Hotkey & Overlay Widget Reference:** Added [K] in `OpenMW_NativeMonitor.exe` to truncate `OpenMW_NativeLoader.log` during live hot-reload sessions and documented dual-slot `overlay_config.ini` widget keys in `API_REFERENCE.md`.
+
+## v1.35.0
 - **Automated SDK v5 C++20 ABI & Struct Layout Test Suite (-Test):** Added `.\build.ps1 -Test` (static_assert verification of `OPENMW_NATIVE_API_VERSION == 5` and `OpenMWPluginAPI` field offsets) and enabled -Test in GitHub Actions `build.yml`.
 
 ## v1.34.0

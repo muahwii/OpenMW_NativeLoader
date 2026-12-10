@@ -1,4 +1,4 @@
-# OpenMW_NativeLoader API Reference (v1.35.0)
+# OpenMW_NativeLoader API Reference (v1.36.0)
 
 Build native Windows x64 C++20 plugins and two-way OpenMW-Lua integrations without modifying or recompiling `openmw.exe`.
 
@@ -153,3 +153,7 @@ Get-Content .\SHA256SUMS.txt
 ## SDK v5 Event Ring Buffer
 - `EmitLuaEvent(channel, payload)` (C++ SDK v5): Emits a sequenced event into the 16-entry `Local\OpenMW_PluginEvent` ring buffer.
 - `I.OpenMWNative.pollPluginEvents()` (Lua SDK v5): Drains unread `{ seq, channel, payload }` events emitted since the last poll.
+
+## Overlay HUD PluginState Widgets (overlay_config.ini)
+- `widgetKey` / `widgetLabel` / `widgetMax`: Binds slot 1 on the HUD to a `Local\OpenMW_PluginState` key (renders a live progress bar when `widgetMax > 0`).
+- `widgetKey2` / `widgetLabel2` / `widgetMax2`: Binds slot 2 on the HUD to a second `Local\OpenMW_PluginState` key (500 ms mtime hot-reloaded).

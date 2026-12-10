@@ -114,7 +114,7 @@ static std::string PromptInput(HANDLE hOut, const char* prompt) {
     return std::string(buf);
 }
 int main() {
-    SetConsoleTitleA("OpenMW_NativeLoader v1.35.0 - Live Inspector & Monitor");
+    SetConsoleTitleA("OpenMW_NativeLoader v1.36.0 - Live Inspector & Monitor");
     HANDLE hOut = GetStdHandle(STD_OUTPUT_HANDLE);
     CONSOLE_CURSOR_INFO ci{ 1, FALSE }; SetConsoleCursorInfo(hOut, &ci);
     system("cls");
@@ -159,6 +159,7 @@ int main() {
             else if (ch == 'o' || ch == 'O') SendExtCmd(seq, "OVERLAY_TOGGLE");
             else if (ch == 'e' || ch == 'E') SendExtCmd(seq, "PLGCMD|custom_ping|monitor_test");
             else if (ch == 'd' || ch == 'D') { WriteDiagnosticSnapshot(alive, curB, curS, curC, curE, cmdHistory); Beep(980, 60); }
+            else if (ch == 'k' || ch == 'K') { if (FILE* lf = fopen("OpenMW_NativeLoader.log", "wb")) fclose(lf); system("cls"); prevFrame[0] = 0; }
             else if (ch == 's' || ch == 'S') { kvFilter = PromptInput(hOut, "Filter PluginState KV (blank = all): "); system("cls"); prevFrame[0] = 0; }
             else if (ch == 'x' || ch == 'X') { kvFilter.clear(); system("cls"); prevFrame[0] = 0; }
             else if (ch == 'p' || ch == 'P') {
@@ -217,12 +218,12 @@ int main() {
 
         char frame[16384]{};
         snprintf(frame, sizeof(frame),
-            "=== OpenMW_NativeLoader v1.35.0 Inspector [%s] ===\n"
+            "=== OpenMW_NativeLoader v1.36.0 Inspector [%s] ===\n"
             "Views: [1] Overview  [2] PluginState KV  [3] Plugins & CmdBus  [4] Event Ring  (Active: [%d])\n"
             "========================================================================\n%s"
             "========================================================================\n"
             "Actions: [B] Beep  [R] Reload  [F] Flash  [O] Overlay  [E] Ping  [P] PLGCMD\n"
-            "Tools:   [S] Filter   [X] Clear Filter   [D] Dump Snapshot   [C] Redraw   [Q] Quit\n",
+            "Tools:   [S] Filter   [X] Clear   [D] Snapshot   [K] Clear Log   [C] Redraw   [Q] Quit\n",
             alive ? "CONNECTED" : "WAITING FOR OPENMW.EXE", viewMode, body.c_str());
         if (strcmp(frame, prevFrame) != 0) {
             if (strlen(frame) < strlen(prevFrame)) system("cls");
