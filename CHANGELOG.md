@@ -31,3 +31,6 @@
 
 ## v1.9.9 - 2026-12-10
 - Lowered FindOpenMWWindow() client size threshold from 1280x720 to 640x480 (with GetCurrentProcessId() check) so windowed 800x600 dev sessions display the overlay.
+
+## v1.9.10 - 2026-12-10
+- Prevented ParseShared from overwriting F8 accent color themes with static default ovColor=40B4FF on every frame.

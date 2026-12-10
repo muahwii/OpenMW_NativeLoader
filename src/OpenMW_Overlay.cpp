@@ -67,7 +67,7 @@ static void ParseShared(char* baseOut, double& peakSpd, int& reloads, char* bann
         if (const char* s = strstr(p, "reloadCount=")) reloads = atoi(s + 12);
         if (const char* s = strstr(p, "ovX=")) g_ovPosX = atoi(s + 4);
         if (const char* s = strstr(p, "ovY=")) g_ovPosY = atoi(s + 4);
-        if (const char* s = strstr(p, "ovColor=")) { unsigned int rgb = 0; if (sscanf(s + 8, "%x", &rgb) == 1) g_accent = RGB((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF); }
+        if (const char* s = strstr(p, "ovColor=")) { static unsigned int lastRgb = 0x40B4FF; unsigned int rgb = 0; if (sscanf(s + 8, "%x", &rgb) == 1 && rgb != lastRgb) { lastRgb = rgb; g_accent = RGB((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF); } }
         if (const char* s = strstr(p, "ovToggle=")) { int t = atoi(s + 9); if (g_lastOvTog != -1 && t != g_lastOvTog) g_visible.store(!g_visible.load()); g_lastOvTog = t; }
         if (const char* s = strstr(p, "ovBanner=")) { const char* e = strpbrk(s + 9, "\r\n"); size_t n = e ? (size_t)(e - (s + 9)) : strlen(s + 9); if (n > 95) n = 95; memcpy(bannerOut, s + 9, n); bannerOut[n] = 0; }
         UnmapViewOfFile(p);
