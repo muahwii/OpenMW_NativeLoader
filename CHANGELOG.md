@@ -1,4 +1,7 @@
-﻿## v1.34.0
+﻿## v1.35.0
+- **Automated SDK v5 C++20 ABI & Struct Layout Test Suite (-Test):** Added `.\build.ps1 -Test` (static_assert verification of `OPENMW_NATIVE_API_VERSION == 5` and `OpenMWPluginAPI` field offsets) and enabled -Test in GitHub Actions `build.yml`.
+
+## v1.34.0
 - **One-Key Diagnostic Snapshot Export ([D] Dump Snapshot):** Added [D] hotkey in `OpenMW_NativeMonitor.exe` to export full shared-memory telemetry, `Local\OpenMW_PluginState`, `Local\OpenMW_PluginCmd` history, `Local\OpenMW_PluginEvent` ring buffer, loaded DLLs, and `OpenMW_NativeLoader.log` tail to `OpenMW_Monitor_Snapshot.txt`.
 
 ## v1.33.0
