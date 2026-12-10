@@ -11,22 +11,68 @@ local function st()
     res.reloadCount = tonumber(res.reloadCount) or 0
     return res
 end
+local KEY_MAP = {
+    LMB=1, RMB=2, MMB=4, MOUSE4=8, MOUSE5=16, SHIFT=32, CTRL=64, ALT=128,
+    SPACE=256, TAB=512, ESC=1024, ENTER=2048,
+    F1=4096, F2=8192, F3=16384, F4=32768, F5=65536, F6=131072, F7=262144, F8=524288, F10=1048576, F12=2097152
+}
 local api = {
     version = 2,
     isLoaded = function() return st().loaded == true end,
     getState = st,
     getClipboard = function() return st().clipboard or "" end,
-    getExeBase = function() return st().exeBase or "0x0" end, getQpcMicros = function() return tonumber(st().qpcUs) or 0 end, getMouseVelocity = function() local x=st(); return { dx=tonumber(x.mouseDx) or 0, dy=tonumber(x.mouseDy) or 0, peakSpeed=tonumber(x.mousePeakSpd) or 0 } end,
+    getExeBase = function() return st().exeBase or "0x0" end,
+    getQpcMicros = function() return tonumber(st().qpcUs) or 0 end,
+    getMouseVelocity = function() local x=st(); return { dx=tonumber(x.mouseDx) or 0, dy=tonumber(x.mouseDy) or 0, peakSpeed=tonumber(x.mousePeakSpd) or 0 } end,
+    getWindowMetrics = function() local x=st(); return { width=tonumber(x.winW) or 0, height=tonumber(x.winH) or 0, focused=(x.focused == "1") } end,
+    getSystemStats = function() local x=st(); return { ramMB=tonumber(x.ramMB) or 0, reloadCount=x.reloadCount or 0 } end,
     setClipboard = function(t) if type(t) == "string" then cmd("CLIP|" .. t:gsub("[\r\n]", " ")) end end,
     beep = function(f, ms) cmd(string.format("BEEP|%d|%d", f or 650, ms or 60)) end,
     flashWindow = function() cmd("FLASH") end,
+    rumble = function(l, r, ms) cmd(string.format("RUMBLE|%.2f|%.2f|%d", l or 0.5, r or 0.5, ms or 100)) end,
     requestReadBytes = function(rva, len) cmd(string.format("READMEM|%s|%d", tostring(rva), len or 4)) end,
     requestScan = function(pat) cmd("SCAN|" .. tostring(pat)) end,
-    reloadBridge = function() cmd("RELOAD") end
+    reloadBridge = function() cmd("RELOAD") end,
+    reloadPlugins = function() cmd("RELOAD_DLLS") end,
+    getExternalCommand = function() local x=st(); return tonumber(x.extCmdSeq) or 0, x.extCmd or "" end,
+    toggleOverlay = function() cmd("OV_TOGGLE") end,
+    setOverlayBanner = function(txt, ms) if type(txt)=="string" then cmd(string.format("OV_BANNER|%d|%s", tonumber(ms) or 1500, txt:gsub("[\r\n|]"," "))) end end,
+    setOverlayConfig = function(x, y, hexRgb) cmd(string.format("OV_CFG|%d|%d|%s", math.floor(tonumber(x) or 18), math.floor(tonumber(y) or 18), tostring(hexRgb or "40B4FF"):gsub("[^0-9A-Fa-f]",""))) end,
+    playSoundFile = function(path, vol) if type(path)=="string" then cmd(string.format("SND|%d|%s", math.floor((tonumber(vol) or 1.0)*1000), path:gsub("[\r\n|]",""))) end end,
+    isKeyDown = function(name)
+        local bit = KEY_MAP[string.upper(tostring(name or ""))]
+        local mask = tonumber(st().keyMask) or 0
+        if not bit or mask == 0 then return false end
+        return (math.floor(mask / bit) % 2) == 1
+    end,
+    requestListFiles = function(subDir) cmd("LIST|" .. tostring(subDir or ""):gsub("[\r\n|]","")) end,
+    requestReadFile = function(relPath) if type(relPath)=="string" then cmd("FREAD|" .. relPath:gsub("[\r\n|]","")) end end,
+    writeTextFile = function(relPath, text) if type(relPath)=="string" then cmd("FWRITE|" .. relPath:gsub("[\r\n|]","") .. "|" .. tostring(text or ""):gsub("[\r\n]"," ")) end end,
+    getIoResult = function() return st().ioResult or "" end,
+    parsePresetText = function(raw)
+        local t = {}
+        for k, v in tostring(raw or ""):gmatch("([%w_.-]+)%s*=%s*([^\r\n]+)") do
+            local vl = v:lower()
+            if vl == "true" then t[k] = true elseif vl == "false" then t[k] = false elseif tonumber(v) then t[k] = tonumber(v) else t[k] = v end
+        end
+        return t
+    end
 }
 local ui = require('openmw.ui')
 local input = require('openmw.input')
 return { interfaceName="OpenMWNative", interface=api, engineHandlers={
     onInit=function() cmd("SYNC") end,
-    onKeyPress=function(k) if k.code == input.KEY.F8 then local x=st(); api.beep(780,75); ui.showMessage(string.format("[Native] Base=%s | Clip='%s'", tostring(x.exeBase), tostring(x.clipboard))) end end
+    onKeyPress=function(k)
+        if k.code == input.KEY.F8 then
+            local x=st(); api.beep(780,75)
+            ui.showMessage(string.format("[Native] Base=%s | %sx%s | RAM=%sMB", tostring(x.exeBase), tostring(x.winW), tostring(x.winH), tostring(x.ramMB)))
+        end
+    end,
+    onConsoleCommand=function(mode, c)
+        if c == "omwse_diag" then
+            local x=st(); local w=api.getWindowMetrics(); local sys=api.getSystemStats()
+            local msg=string.format("[OpenMW_NativeLoader v1.5] Loaded=%s Base=%s Res=%dx%d Focused=%s RAM=%dMB", tostring(x.loaded), tostring(x.exeBase), w.width, w.height, tostring(w.focused), sys.ramMB)
+            ui.showMessage(msg); api.setOverlayBanner("DIAGNOSTIC OK - " .. sys.ramMB .. "MB RAM", 2500)
+        end
+    end
 }}
