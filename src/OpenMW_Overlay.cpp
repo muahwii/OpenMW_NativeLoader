@@ -91,7 +91,7 @@ static DWORD WINAPI OverlayThread(LPVOID) {
         if (GetAsyncKeyState(VK_F7) & 1) g_visible.store(!g_visible.load());
         HWND fg = GetForegroundWindow(); DWORD fpid = 0; if (fg && fg != g_ovWnd) GetWindowThreadProcessId(fg, &fpid); HWND game = (fpid == GetCurrentProcessId()) ? fg : nullptr; bool show = g_visible.load() && (game != nullptr);
         if (show) {
-            POINT pt{ g_ovPosX, g_ovPosY }; ClientToScreen(game, &pt);
+            SetWindowLongPtrA(g_ovWnd, GWLP_HWNDPARENT, (LONG_PTR)game); POINT pt{ g_ovPosX, g_ovPosY }; ClientToScreen(game, &pt);
             SetWindowPos(g_ovWnd, HWND_TOPMOST, pt.x, pt.y, 370, 92, SWP_NOACTIVATE | SWP_SHOWWINDOW);
             if (GetTickCount64() - lastPaint >= 33) { ShowWindow(g_ovWnd, SW_SHOWNOACTIVATE); InvalidateRect(g_ovWnd, nullptr, FALSE); UpdateWindow(g_ovWnd); lastPaint = GetTickCount64(); }
         } else {
