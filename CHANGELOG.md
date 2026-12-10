@@ -34,3 +34,6 @@
 
 ## v1.9.10 - 2026-12-10
 - Prevented ParseShared from overwriting F8 accent color themes with static default ovColor=40B4FF on every frame.
+
+## v1.10.0 - 2026-12-10
+- Added persistent OpenMW_Plugins\overlay_config.ini saving/loading for F7 visibility, F8 accent color theme, and F9 screen corner placement.
