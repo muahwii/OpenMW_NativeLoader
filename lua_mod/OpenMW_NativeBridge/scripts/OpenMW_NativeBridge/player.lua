@@ -252,7 +252,7 @@ local api = {
 local ui = require('openmw.ui')
 local input = require('openmw.input')
 local selfObj = require('openmw.self')
-local types = require('openmw.types')
+local okTypes, types = pcall(require, 'openmw.types'); if not okTypes then types = nil end
 local lastCell = ""
 local hitstopTimer = 0
 local savedFpsCap = 0
@@ -311,7 +311,7 @@ return { interfaceName="OpenMWNative", interface=api,
             ifaces.Combat.addOnHitHandler(function(attack)
                 if attack and attack.successful and api.getPluginValue("customPluginActive") == "1" then
                     local dmg = (attack.damage and attack.damage.health) or 0
-                    local hp = types.Actor.stats.dynamic.health(selfObj).current
+                    local hp = (types and types.Actor and types.Actor.stats.dynamic.health(selfObj).current) or 100
                     local lethal = (hp - dmg <= 0) and 1 or 0
                     api.sendPluginCommand("combat_hit", string.format("%.1f|%d", tonumber(dmg) or 0, lethal))
                 end
@@ -346,7 +346,7 @@ return { interfaceName="OpenMWNative", interface=api,
                 api.setTargetFps(savedFpsCap)
             end
         end
-        local hpStat = types.Actor.stats.dynamic.health(selfObj)
+        local hpStat = types and types.Actor and types.Actor.stats.dynamic.health(selfObj)
         if api.getPluginConfigInt("OpenMW_NativeBridge", "cfgHeartbeat", 1) == 1 and hpStat and hpStat.base > 0 and hpStat.current > 0 and (hpStat.current / hpStat.base) < 0.25 then
             hbTimer = hbTimer + step
             if hbTimer >= 1.4 then

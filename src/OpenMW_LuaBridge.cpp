@@ -37,12 +37,24 @@ static void DiscoverPaths() {
     SHGetFolderPathA(nullptr, CSIDL_PERSONAL, nullptr, 0, docBuf);
     GetEnvironmentVariableA("USERPROFILE", usrBuf, MAX_PATH);
 
+    char locBuf[MAX_PATH] = {0};
+    GetEnvironmentVariableA("LOCALAPPDATA", locBuf, MAX_PATH);
     std::vector<std::string> candidates = {
         exeDir + "\\openmw.log",
         std::string(docBuf) + "\\My Games\\OpenMW\\openmw.log",
         std::string(usrBuf) + "\\Documents\\My Games\\OpenMW\\openmw.log",
-        std::string(usrBuf) + "\\OneDrive\\Documents\\My Games\\OpenMW\\openmw.log"
+        std::string(usrBuf) + "\\OneDrive\\Documents\\My Games\\OpenMW\\openmw.log",
+        std::string(locBuf) + "\\openmw\\openmw.log"
     };
+    const char* cmdLine = GetCommandLineA();
+    if (const char* cp = cmdLine ? strstr(cmdLine, "--config") : nullptr) {
+        cp += 8;
+        while (*cp == ' ' || *cp == '=') cp++;
+        char q = (*cp == '"') ? *cp++ : ' ';
+        std::string cdir;
+        while (*cp && *cp != q && !(q == ' ' && *cp == ' ')) cdir += *cp++;
+        if (!cdir.empty()) candidates.insert(candidates.begin(), cdir + "\\openmw.log");
+    }
 
     std::string rootGuess = DirName(DirName(exeDir));
     WIN32_FIND_DATAA fd{};
@@ -75,6 +87,15 @@ static void DiscoverPaths() {
             }
             for (char& ch : dir) if (ch == '/') ch = '\\';
             g_statePath = dir + "\\native_state.txt";
+        }
+    }
+    if (g_statePath.empty()) {
+        std::vector<std::string> modGuesses = {
+            exeDir + "\\lua_mod\\OpenMW_NativeBridge\\native_state.txt",
+            rootGuess + "\\mods\\OpenMW_NativeBridge\\native_state.txt"
+        };
+        for (const auto& mg : modGuesses) {
+            if (GetFileAttributesA(DirName(mg).c_str()) != INVALID_FILE_VALUE) { g_statePath = mg; break; }
         }
     }
     if (g_statePath.empty()) { g_statePath = exeDir + "\\OpenMW_NativeBridge_state.lua"; } g_userDataDir = exeDir + "\\OpenMW_UserData"; CreateDirectoryA(g_userDataDir.c_str(), nullptr);

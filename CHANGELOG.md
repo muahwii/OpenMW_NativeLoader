@@ -1,3 +1,6 @@
+## v2.10.0
+- **Universal Compatibility Pass (MO2 `--config` CLI, Vortex, OpenMW 0.48?0.51+ & Proton/Wine):** Added `--config` command-line profile detection and staging-folder fallback in `OpenMW_LuaBridge.cpp`, guarded `openmw.types` with `pcall` in `player.lua` for OpenMW 0.48 backwards compatibility, and documented MO2, Vortex, and Proton `WINEDLLOVERRIDES` setup in `README.md`.
+
 ## v2.9.0
 - **SKSE-Style Address Library (`ResolveAddress` -> `OpenMW_AddressDB.ini`) & Native C++ Function Binding (`RegisterNativeFunction` / `callNative` / `bindNative` ? SDK v14, 27 C++ symbols, 58 Lua symbols):** Added version-independent RVA caching keyed by host `SizeOfImage` in `OpenMW_Plugins\OpenMW_AddressDB.ini` so C++ plugins survive OpenMW updates without hardcoded offsets, plus direct C++ function registration callable from OpenMW-Lua via `I.OpenMWNative.callNative()` and `bindNative()`.
 

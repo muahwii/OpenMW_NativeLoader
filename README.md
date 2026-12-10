@@ -1,4 +1,4 @@
-# OpenMW_NativeLoader (v2.9.0)
+# OpenMW_NativeLoader (v2.10.0)
 
 **SKSE-style native C++20 plugin loader (`version.dll` proxy), two-way OpenMW-Lua bridge (`SDK v14`), and transparent performance/gameplay HUD for OpenMW 0.49, 0.50, and 0.51+ on Windows x64.**
 
@@ -28,6 +28,12 @@ No recompiling `openmw.exe` required--drop in `version.dll`, enable the bridge m
 | **`F9`** | Snap Overlay Across 4 Screen Corners |
 | **`F10`** | Toggle Compact Mini-HUD Mode |
 | **`F11`** | Start / Stop 250 ms CSV Frame-Time Telemetry Recording |
+
+
+## Compatibility & Mod Manager Setup
+- **OpenMW Versions:** Compatible with **OpenMW 0.48, 0.49, 0.50, and 0.51+ (Windows x64)** with automatic runtime feature detection.
+- **Mod Organizer 2 & Vortex:** Automatically detects MO2 `--config` profile paths, `LOCALAPPDATA\openmw`, `Documents\My Games\OpenMW`, and staging folders.
+- **Linux / Steam Deck (Proton / Wine):** Works with Windows `openmw.exe` under Proton/Wine by setting launch options to `WINEDLLOVERRIDES="version=n,b" %command%`.
 
 ## 30-Second Quick Install
 1. Download **`OpenMW_NativeLoader-win64.zip`** from [GitHub Releases](https://github.com).
