@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <cstddef>
 
-#define OPENMW_NATIVE_API_VERSION 2
+#define OPENMW_NATIVE_API_VERSION 3
 
 struct OpenMWPluginAPI {
     uint32_t apiVersion;
@@ -13,6 +13,9 @@ struct OpenMWPluginAPI {
     uintptr_t (*FindPattern)(const char* pattern);
     bool (*HookFunction)(uintptr_t targetAddr, void* detourFn, void** outTrampoline, size_t stealBytes);
     bool (*UnhookFunction)(uintptr_t targetAddr, void* trampoline, size_t stealBytes);
+    bool (*ReadMemory)(uintptr_t addr, void* outBuf, size_t len);
+    bool (*WriteMemory)(uintptr_t addr, const void* data, size_t len);
+    void (*SetSharedState)(const char* key, const char* value);
 };
 
 typedef bool (*OpenMWPluginInitFn)(const OpenMWPluginAPI* api);

@@ -17,7 +17,8 @@ local KEY_MAP = {
     F1=4096, F2=8192, F3=16384, F4=32768, F5=65536, F6=131072, F7=262144, F8=524288, F10=1048576, F12=2097152
 }
 local api = {
-    version = 2,
+    version = 3,
+    getPluginValue = function(k) return tostring(st()[tostring(k or "")] or "") end,
     isLoaded = function() return st().loaded == true end,
     getState = st,
     getClipboard = function() return st().clipboard or "" end,

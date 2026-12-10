@@ -1,4 +1,4 @@
-# OpenMW_NativeLoader API Reference (v1.20.0)
+# OpenMW_NativeLoader API Reference (v1.21.0)
 
 Build native Windows x64 C++20 plugins and two-way OpenMW-Lua integrations without modifying or recompiling `openmw.exe`.
 
@@ -25,7 +25,8 @@ return {
 
 | Category | Member | Signature / Return | Description |
 | :--- | :--- | :--- | :--- |
-| **Status & State** | `version` | `number` (`2`) | Bridge interface version. |
+| **Status & State** | `version` | `number` (`3`) | Bridge interface version. |
+| | `getPluginValue(key)` | `key: string -> string` | Reads a custom C++ plugin key published via `SetSharedState`. |
 | | `isLoaded()` | `-> boolean` | Returns `true` when `OpenMW_LuaBridge.dll` is active. |
 | | `getState()` | `-> table` | Returns the raw key-value bridge state table. |
 | | `getExeBase()` | `-> string` | Hex base address of `openmw.exe` (e.g. `"0x7FF6..."`). |
@@ -77,19 +78,22 @@ keyMini=0x79
 
 ## 2. Writing a Native C++20 Plugin (`sdk/openmw_native_api.h`)
 
-Release archives include `sdk\openmw_native_api.h` (`OPENMW_NATIVE_API_VERSION 2`). Place any compiled x64 DLL exporting `OpenMWPlugin_Init` and `OpenMWPlugin_Shutdown` into `OpenMW_Plugins\`. Plugins are shadow-copied on load so you can recompile and hot-reload live.
+Release archives include `sdk\openmw_native_api.h` (`OPENMW_NATIVE_API_VERSION 3`). Place any compiled x64 DLL exporting `OpenMWPlugin_Init` and `OpenMWPlugin_Shutdown` into `OpenMW_Plugins\`. Plugins are shadow-copied on load so you can recompile and hot-reload live.
 
 ### `OpenMWPluginAPI` Struct Reference
 
 | Field / Function | Type / Signature | Description |
 | :--- | :--- | :--- |
-| `apiVersion` | `uint32_t` | Loader SDK version (`2` for `OPENMW_NATIVE_API_VERSION`). |
+| `apiVersion` | `uint32_t` | Loader SDK version (`3` for `OPENMW_NATIVE_API_VERSION`). |
 | `exeBase` | `uintptr_t` | Runtime base address of `openmw.exe` in memory. |
 | `exeSize` | `size_t` | Image size of `openmw.exe` (`SizeOfImage`). |
 | `Log` | `void (*)(const char* fmt, ...)` | Thread-safe printf logger writing to `OpenMW_NativeLoader.log`. |
 | `FindPattern` | `uintptr_t (*)(const char* pattern)` | Scans `openmw.exe` for an IDA-style byte pattern (e.g. `"48 8B 05 ? ? ? ?"`). |
 | `HookFunction` | `bool (*)(uintptr_t targetAddr, void* detourFn, void** outTrampoline, size_t stealBytes)` | Installs an x64 inline detour and writes a callable trampoline. |
 | `UnhookFunction` | `bool (*)(uintptr_t targetAddr, void* trampoline, size_t stealBytes)` | Restores original bytes and frees the trampoline. |
+| `ReadMemory` | `bool (*)(uintptr_t addr, void* outBuf, size_t len)` | Safely reads `len` bytes after verifying `VirtualQuery` commit/access. |
+| `WriteMemory` | `bool (*)(uintptr_t addr, const void* data, size_t len)` | `VirtualProtect`-guarded memory write with `FlushInstructionCache`. |
+| `SetSharedState` | `void (*)(const char* key, const char* value)` | Publishes a `key=value` entry into `Local\OpenMW_PluginState` for `I.OpenMWNative`. |
 
 ### Minimal C++20 Plugin (`examples/CustomPluginTemplate.cpp`)
 

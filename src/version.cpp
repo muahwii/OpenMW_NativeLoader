@@ -8,6 +8,8 @@
 #include <vector>
 #include <string>
 #include <atomic>
+#include <map>
+#include <mutex>
 #include "openmw_native_api.h"
 
 static HMODULE g_rv = nullptr;
@@ -19,6 +21,10 @@ static int g_gen = 0;
 
 struct Plug { HMODULE m; std::string name, src, shd; uint64_t mt; OpenMWPluginShutdownFn shut; };
 static std::vector<Plug> g_plugs;
+static std::mutex g_stateMtx;
+static std::map<std::string, std::string> g_sharedState;
+static HANDLE g_hPlugMap = nullptr;
+static char* g_pPlugMap = nullptr;
 
 static uint64_t Mtime(const std::string& p) {
     WIN32_FILE_ATTRIBUTE_DATA d{};
@@ -77,6 +83,43 @@ static bool NativeUnhook(uintptr_t target, void* tramp, size_t steal) {
     VirtualFree(tramp, 0, MEM_RELEASE);
     return true;
 }
+static bool NativeReadMemory(uintptr_t addr, void* outBuf, size_t len) {
+    if (!addr || !outBuf || !len) return false;
+    MEMORY_BASIC_INFORMATION m{};
+    if (!VirtualQuery((LPCVOID)addr, &m, sizeof(m)) || m.State != MEM_COMMIT || (m.Protect & PAGE_NOACCESS)) return false;
+    if (addr + len > (uintptr_t)m.BaseAddress + m.RegionSize) return false;
+    memcpy(outBuf, (const void*)addr, len);
+    return true;
+}
+static bool NativeWriteMemory(uintptr_t addr, const void* data, size_t len) {
+    if (!addr || !data || !len) return false;
+    DWORD oldProt = 0;
+    if (!VirtualProtect((LPVOID)addr, len, PAGE_EXECUTE_READWRITE, &oldProt)) return false;
+    memcpy((void*)addr, data, len);
+    VirtualProtect((LPVOID)addr, len, oldProt, &oldProt);
+    FlushInstructionCache(GetCurrentProcess(), (LPCVOID)addr, len);
+    return true;
+}
+static void NativeSetSharedState(const char* key, const char* value) {
+    if (!key || !*key) return;
+    std::lock_guard<std::mutex> lk(g_stateMtx);
+    std::string k(key), v(value ? value : "");
+    for (char& c : k) if (c == '=' || c == '\r' || c == '\n') c = '_';
+    for (char& c : v) if (c == '\r' || c == '\n') c = ' ';
+    if (v.empty()) g_sharedState.erase(k); else g_sharedState[k] = v;
+    if (!g_hPlugMap) {
+        g_hPlugMap = CreateFileMappingA(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, 4096, "Local\\OpenMW_PluginState");
+        if (g_hPlugMap) g_pPlugMap = (char*)MapViewOfFile(g_hPlugMap, FILE_MAP_ALL_ACCESS, 0, 0, 4096);
+    }
+    if (g_pPlugMap) {
+        std::string out;
+        for (const auto& kv : g_sharedState) {
+            if (out.size() + kv.first.size() + kv.second.size() + 4 >= 4095) break;
+            out += kv.first + "=" + kv.second + "\n";
+        }
+        memcpy(g_pPlugMap, out.c_str(), out.size() + 1);
+    }
+}
 static void InitVer() {
     if (g_rv) return;
     char d[MAX_PATH]; GetSystemDirectoryA(d, MAX_PATH); strcat_s(d, "\\version.dll");
@@ -114,7 +157,7 @@ static DWORD WINAPI Loader(LPVOID) {
     for (HANDLE h = FindFirstFileA((sdir + "\\*.dll").c_str(), &fd); h != INVALID_HANDLE_VALUE;) {
         do { DeleteFileA((sdir + "\\" + fd.cFileName).c_str()); } while (FindNextFileA(h, &fd)); FindClose(h); break;
     }
-    OpenMWPluginAPI api{ OPENMW_NATIVE_API_VERSION, g_base, g_sz, &Log, &Scan, &NativeHook, &NativeUnhook };
+    OpenMWPluginAPI api{ OPENMW_NATIVE_API_VERSION, g_base, g_sz, &Log, &Scan, &NativeHook, &NativeUnhook, &NativeReadMemory, &NativeWriteMemory, &NativeSetSharedState };
     for (HANDLE h = FindFirstFileA((pdir + "\\*.dll").c_str(), &fd); h != INVALID_HANDLE_VALUE;) {
         do {
             if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;

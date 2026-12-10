@@ -8,13 +8,19 @@ extern "C" __declspec(dllexport) bool OpenMWPlugin_Init(const OpenMWPluginAPI* a
     g_api = api;
     if (!g_api) return false;
     if (g_api->Log) {
-        g_api->Log("[CustomPlugin] Loaded! exeBase=0x%llX exeSize=%zu",
-            (unsigned long long)g_api->exeBase, g_api->exeSize);
+        g_api->Log("[CustomPlugin] Loaded SDK v%u! exeBase=0x%llX exeSize=%zu",
+            g_api->apiVersion, (unsigned long long)g_api->exeBase, g_api->exeSize);
+    }
+    if (g_api->apiVersion >= 3 && g_api->SetSharedState) {
+        g_api->SetSharedState("customPluginActive", "1");
     }
     return true;
 }
 
 extern "C" __declspec(dllexport) void OpenMWPlugin_Shutdown() {
+    if (g_api && g_api->apiVersion >= 3 && g_api->SetSharedState) {
+        g_api->SetSharedState("customPluginActive", "");
+    }
     if (g_api && g_api->Log) {
         g_api->Log("[CustomPlugin] Unloaded cleanly.");
     }
