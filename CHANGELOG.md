@@ -46,3 +46,6 @@
 
 ## v1.11.0 - 2026-12-10
 - Rewrote API_REFERENCE.md for 1.11.0 with complete OpenMW-Lua (I.OpenMWNative) quickstart examples, F7/F8/F9 HUD docs, and a step-by-step C++20 native plugin tutorial.
+
+## v1.11.1 - 2026-12-10
+- Added Releases download badge, F7/F8/F9 hotkey guide, and API_REFERENCE link to README.md.

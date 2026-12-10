@@ -1,18 +1,17 @@
-# OpenMW_NativeLoader (v1.11.0)
+# OpenMW_NativeLoader (v1.11.1)
 
-C++ native plugin loader (`version.dll` proxy), two-way OpenMW-Lua bridge, and live transparent overlay HUD for **OpenMW (Windows x64)**.
+[![Latest Release](https://shields.io)](https://github.com)
 
-## Features
+Native x64 plugin loader (`version.dll` proxy), OpenMW-Lua bridge, and transparent overlay HUD for OpenMW on Windows.
 
-- **Proxy Loader (`version.dll`):** Auto-loads plugins from `OpenMW_Plugins\` with shadow-copy hot-reloading.
-- **Native Plugin SDK (`openmw_native_api.h` v2):** Exposes `exeBase`, `exeSize`, shared logging, wildcard `FindPattern`, and x64 detours.
-- **Two-Way Lua Bridge (`I.OpenMWNative`):** Exposes QPC timers, mouse flick velocity, clipboard, beep, window flash, XInput rumble, memory reads, and overlay controls.
-- **Transparent Overlay HUD (`OpenMW_Overlay.dll`):** Anchors to OpenMW's window with `F7` toggle, live DWM FPS/frame-time readout, kinetic flick velocity bar, and Lua banners.
+## In-Game Overlay Controls (`OpenMW_Overlay.dll`)
+- **`F7`**: Toggle overlay visibility.
+- **`F8`**: Cycle through 5 accent themes.
+- **`F9`**: Snap HUD across 4 screen corners.
+- Settings save automatically to `OpenMW_Plugins\overlay_config.ini`.
 
-## Build & Install
-
-1. Run `.\build.ps1` (requires MinGW-w64 `x86_64-w64-mingw32-g++`).
-2. Copy `dist\version.dll` next to `openmw.exe` and `dist\OpenMW_LuaBridge.dll` + `dist\OpenMW_Overlay.dll` into `OpenMW_Plugins\`.
+## Quick Install
+1. Download `OpenMW_NativeLoader-win64.zip` from [GitHub Releases](https://github.com) (or build via `.\build.ps1`).
+2. Place `version.dll` next to `openmw.exe` and copy `OpenMW_Plugins\` into your OpenMW folder.
 3. Enable `lua_mod\OpenMW_NativeBridge` in Mod Organizer 2.
-
-Created by **muahwii**.
+4. See [API_REFERENCE.md](API_REFERENCE.md) to write Lua or C++ plugins.
