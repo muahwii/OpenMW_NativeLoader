@@ -1,9 +1,12 @@
-name: Build OpenMW_NativeLoader (x64)
+name: Build & Release OpenMW_NativeLoader (x64)
 on:
   push:
     branches: [ main ]
+    tags: [ 'v*' ]
   pull_request:
     branches: [ main ]
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: windows-latest
@@ -12,8 +15,22 @@ jobs:
       - name: Build DLLs with MinGW-w64
         shell: pwsh
         run: .\build.ps1
+      - name: Package Release Zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path pkg\OpenMW_Plugins -Force | Out-Null
+          Copy-Item dist\version.dll pkg\
+          Copy-Item dist\OpenMW_LuaBridge.dll, dist\OpenMW_Overlay.dll pkg\OpenMW_Plugins\
+          Copy-Item dist\examples, lua_mod, README.md, API_REFERENCE.md, LICENSE pkg\ -Recurse
+          Compress-Archive -Path pkg\* -DestinationPath OpenMW_NativeLoader-win64.zip -Force
       - name: Upload Build Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: OpenMW_NativeLoader-win64-wip
-          path: dist/*.dll
+          name: OpenMW_NativeLoader-win64
+          path: OpenMW_NativeLoader-win64.zip
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: OpenMW_NativeLoader-win64.zip
+          generate_release_notes: true

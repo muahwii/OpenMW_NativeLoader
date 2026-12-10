@@ -37,3 +37,6 @@
 
 ## v1.10.0 - 2026-12-10
 - Added persistent OpenMW_Plugins\overlay_config.ini saving/loading for F7 visibility, F8 accent color theme, and F9 screen corner placement.
+
+## v1.10.1 - 2026-12-10
+- Upgraded .github/workflows/build.yml to package OpenMW_NativeLoader-win64.zip (with OpenMW_Plugins\, examples\, and lua_mod\) and automatically publish GitHub Releases on * tags.
