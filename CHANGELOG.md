@@ -19,3 +19,6 @@
 
 ## v1.9.5 - 2026-12-10
 - Switched F7/F8/F9 hotkeys to GetAsyncKeyState polling (bypassing SDL2 raw input capture) and matched foreground focus by GetWindowThreadProcessId so borderless fullscreen always displays the HUD.
+
+## v1.9.6 - 2026-12-10
+- Restored reliable game != nullptr overlay visibility condition alongside GetAsyncKeyState F7/F8/F9 hotkeys and exact in-engine FPS telemetry.
