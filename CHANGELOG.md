@@ -1,3 +1,6 @@
 
 ## v1.8.0 - 2026-12-10
 - Switched to HWND_TOPMOST UpdateLayeredWindow HUD (OpenMW_Overlay.dll) anchored to OpenMW's main window with live DWM (dwmapi.dll) FPS/frame-time telemetry, F7 toggle, and uild_and_test.ps1 automation.
+
+## v1.8.1 - 2026-12-10
+- Vendored MinHook C sources cleanly, updated uild.ps1 to compile OpenMW_Overlay.dll, and updated README.md for 1.8.1.
