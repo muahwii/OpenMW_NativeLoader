@@ -1,4 +1,8 @@
-﻿## v1.28.0
+﻿## v1.29.0
+- **PluginState-Bound Overlay Widget (OpenMW_Overlay.dll):** Added `widgetKey` and `widgetLabel` in `overlay_config.ini` (500 ms hot-reloaded) to render live `Local\OpenMW_PluginState` values directly on the HUD.
+- **SDK v5 Plugin Template & Repo Cleanup:** Updated `examples\CustomPluginTemplate.cpp` to demonstrate SDK v5 `EmitLuaEvent` + `RegisterCommandListener` + `SetSharedState`, and removed stray root artifact.
+
+## v1.28.0
 - **SDK v5 Event Ring View (OpenMW_NativeMonitor.exe):** Added [4] Event Ring live stream view reading `Local\OpenMW_PluginEvent` (#seq | channel | payload table with [S]/[X] live filtering) alongside [1] Overview, [2] PluginState KV, and [3] Plugins & CmdBus.
 
 ## v1.27.0

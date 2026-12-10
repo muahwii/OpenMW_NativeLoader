@@ -14,11 +14,11 @@ static HANDLE g_th = nullptr; static HWND g_ovWnd = nullptr;
 static int g_lastOvTog = -1, g_ovPosX = 18, g_ovPosY = 18, g_fpsIdx = 0, g_vkTog = VK_F7, g_vkThm = VK_F8, g_vkCor = VK_F9, g_vkMin = VK_F10;
 static COLORREF g_accent = RGB(64, 180, 255); static double g_fpsHist[60]{};
 static const COLORREF kThemes[5] = { RGB(64,180,255), RGB(245,195,65), RGB(80,240,140), RGB(245,85,95), RGB(185,120,255) };
-static uint64_t g_cfgMtime = 0;
+static uint64_t g_cfgMtime = 0; static char g_widKey[64] = "customPluginLastReply", g_widLbl[48] = "Plugin";
 static void GetCfgPath(char* out, size_t sz) { GetModuleFileNameA(nullptr, out, (DWORD)sz); if (char* sl = strrchr(out, 92)) strcpy(sl + 1, "OpenMW_Plugins\\overlay_config.ini"); }
 static uint64_t GetCfgMtime(const char* cfg) { WIN32_FILE_ATTRIBUTE_DATA fad{}; if (!GetFileAttributesExA(cfg, GetFileExInfoStandard, &fad)) return 0; ULARGE_INTEGER ft{}; ft.LowPart = fad.ftLastWriteTime.dwLowDateTime; ft.HighPart = fad.ftLastWriteTime.dwHighDateTime; return ft.QuadPart; }
-static void SaveConfig() { char cfg[MAX_PATH]{}; GetCfgPath(cfg, MAX_PATH); if (FILE* f = fopen(cfg, "wb")) { fprintf(f, "visible=%d\r\ntheme=%d\r\ncorner=%d\r\nmini=%d\r\nkeyToggle=0x%X\r\nkeyTheme=0x%X\r\nkeyCorner=0x%X\r\nkeyMini=0x%X\r\n", g_visible.load()?1:0, g_themeIdx.load(), g_cornerIdx.load(), g_mini.load()?1:0, g_vkTog, g_vkThm, g_vkCor, g_vkMin); fclose(f); g_cfgMtime = GetCfgMtime(cfg); } }
-static void LoadConfig() { char cfg[MAX_PATH]{}; GetCfgPath(cfg, MAX_PATH); if (FILE* f = fopen(cfg, "rb")) { char buf[512]{}; size_t n = fread(buf, 1, sizeof(buf)-1, f); buf[n]=0; fclose(f); g_cfgMtime = GetCfgMtime(cfg); int v=1,t=0,c=0,m=0; unsigned int kt=0,kth=0,kc=0,km=0; if(const char* s=strstr(buf,"visible="))v=atoi(s+8); if(const char* s=strstr(buf,"theme="))t=atoi(s+6); if(const char* s=strstr(buf,"corner="))c=atoi(s+7); if(const char* s=strstr(buf,"mini="))m=atoi(s+5); if(const char* s=strstr(buf,"keyToggle="))sscanf(s+10,"%x",&kt); if(const char* s=strstr(buf,"keyTheme="))sscanf(s+9,"%x",&kth); if(const char* s=strstr(buf,"keyCorner="))sscanf(s+10,"%x",&kc); if(const char* s=strstr(buf,"keyMini="))sscanf(s+8,"%x",&km); g_visible.store(v!=0); g_mini.store(m!=0); if(t>=0&&t<5){g_themeIdx.store(t);g_accent=kThemes[t];} if(c>=0&&c<4)g_cornerIdx.store(c); if(kt>0&&kt<255)g_vkTog=(int)kt; if(kth>0&&kth<255)g_vkThm=(int)kth; if(kc>0&&kc<255)g_vkCor=(int)kc; if(km>0&&km<255)g_vkMin=(int)km; } else { SaveConfig(); } }
+static void SaveConfig() { char cfg[MAX_PATH]{}; GetCfgPath(cfg, MAX_PATH); if (FILE* f = fopen(cfg, "wb")) { fprintf(f, "visible=%d\r\ntheme=%d\r\ncorner=%d\r\nmini=%d\r\nkeyToggle=0x%X\r\nkeyTheme=0x%X\r\nkeyCorner=0x%X\r\nkeyMini=0x%X\r\nwidgetKey=%s\r\nwidgetLabel=%s\r\n", g_visible.load()?1:0, g_themeIdx.load(), g_cornerIdx.load(), g_mini.load()?1:0, g_vkTog, g_vkThm, g_vkCor, g_vkMin, g_widKey, g_widLbl); fclose(f); g_cfgMtime = GetCfgMtime(cfg); } }
+static void LoadConfig() { char cfg[MAX_PATH]{}; GetCfgPath(cfg, MAX_PATH); if (FILE* f = fopen(cfg, "rb")) { char buf[512]{}; size_t n = fread(buf, 1, sizeof(buf)-1, f); buf[n]=0; fclose(f); g_cfgMtime = GetCfgMtime(cfg); int v=1,t=0,c=0,m=0; unsigned int kt=0,kth=0,kc=0,km=0; if(const char* s=strstr(buf,"visible="))v=atoi(s+8); if(const char* s=strstr(buf,"theme="))t=atoi(s+6); if(const char* s=strstr(buf,"corner="))c=atoi(s+7); if(const char* s=strstr(buf,"mini="))m=atoi(s+5); if(const char* s=strstr(buf,"keyToggle="))sscanf(s+10,"%x",&kt); if(const char* s=strstr(buf,"keyTheme="))sscanf(s+9,"%x",&kth); if(const char* s=strstr(buf,"keyCorner="))sscanf(s+10,"%x",&kc); if(const char* s=strstr(buf,"keyMini="))sscanf(s+8,"%x",&km); if(const char* s=strstr(buf,"widgetKey="))sscanf(s+10,"%63s",g_widKey); if(const char* s=strstr(buf,"widgetLabel="))sscanf(s+12,"%47[^\r\n]",g_widLbl); g_visible.store(v!=0); g_mini.store(m!=0); if(t>=0&&t<5){g_themeIdx.store(t);g_accent=kThemes[t];} if(c>=0&&c<4)g_cornerIdx.store(c); if(kt>0&&kt<255)g_vkTog=(int)kt; if(kth>0&&kth<255)g_vkThm=(int)kth; if(kc>0&&kc<255)g_vkCor=(int)kc; if(km>0&&km<255)g_vkMin=(int)km; } else { SaveConfig(); } }
 static HWND FindOpenMWWindow() { for (HWND h = GetTopWindow(nullptr); h; h = GetNextWindow(h, GW_HWNDNEXT)) { if (h == g_ovWnd || !IsWindowVisible(h) || IsIconic(h)) continue; DWORD wp = 0; GetWindowThreadProcessId(h, &wp); if (wp == GetCurrentProcessId()) { RECT rc{}; GetClientRect(h, &rc); if (rc.right - rc.left >= 640 && rc.bottom - rc.top >= 480) return h; } } return nullptr; }
 static void ParseFrame(double& fpsOut, double& msOut) {
     static ULONGLONG prevFrames = 0, prevTick = 0; static double lastFps = 0.0, lastMs = 0.0; ULONGLONG curTick = GetTickCount64(); bool gotEngine = false; char logDir[MAX_PATH]{};
@@ -43,6 +43,32 @@ static void ParseShared(char* baseOut, double& peakSpd, int& reloads, int& ramOu
     }
     CloseHandle(hm);
 }
+static void ReadPluginWidget(char* out, size_t outSz) {
+    out[0] = 0;
+    if (!g_widKey[0]) return;
+    HANDLE hm = OpenFileMappingA(FILE_MAP_READ, FALSE, "Local\\OpenMW_PluginState");
+    if (!hm) return;
+    if (const char* p = (const char*)MapViewOfFile(hm, FILE_MAP_READ, 0, 0, 4096)) {
+        char pat[72]{}; snprintf(pat, sizeof(pat), "%s=", g_widKey);
+        const char* cur = p;
+        while (*cur) {
+            if (strncmp(cur, pat, strlen(pat)) == 0) {
+                const char* val = cur + strlen(pat);
+                const char* e = strpbrk(val, "\r\n");
+                size_t n = e ? (size_t)(e - val) : strlen(val);
+                if (n > 64) n = 64;
+                char vbuf[68]{}; memcpy(vbuf, val, n); vbuf[n] = 0;
+                snprintf(out, outSz, "%s: %s", g_widLbl[0] ? g_widLbl : g_widKey, vbuf);
+                break;
+            }
+            const char* nl = strchr(cur, '\n');
+            if (!nl) break;
+            cur = nl + 1;
+        }
+        UnmapViewOfFile(p);
+    }
+    CloseHandle(hm);
+}
 static void RenderLayered(HWND hwnd, int x, int y, int W, int H, bool mini) {
     HDC scr = GetDC(nullptr), mem = CreateCompatibleDC(scr);
     BITMAPINFO bi{}; bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER); bi.bmiHeader.biWidth = W; bi.bmiHeader.biHeight = -H; bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 32;
@@ -60,7 +86,7 @@ static void RenderLayered(HWND hwnd, int x, int y, int W, int H, bool mini) {
         char mline[128]; snprintf(mline, sizeof(mline), "FPS:%4.0f | %4.0fpx/s | %dMB [F10]", fps, spd, ram);
         SetTextColor(mem, g_accent); TextOutA(mem, 8, 6, mline, (int)strlen(mline));
     } else {
-        SetTextColor(mem, g_accent); const char* hdr = "OpenMW_NativeLoader v1.28.0 [Hotkeys]"; TextOutA(mem, 10, 8, hdr, (int)strlen(hdr));
+        SetTextColor(mem, g_accent); const char* hdr = "OpenMW_NativeLoader v1.29.0 [Hotkeys]"; TextOutA(mem, 10, 8, hdr, (int)strlen(hdr));
         char line1[128], line2[128]; snprintf(line1, sizeof(line1), "FPS:%4.1f (%.1fms) | %dMB | Rel:%d", fps, fms, ram, rel); snprintf(line2, sizeof(line2), "Flick: %5.0f px/s (Peak %4.0f)", spd, holdSpd);
         SetTextColor(mem, RGB(230, 240, 250)); TextOutA(mem, 10, 28, line1, (int)strlen(line1)); TextOutA(mem, 10, 48, line2, (int)strlen(line2));
         const int bx = 250, bw = 134; int barW = (int)((spd > 4000.0 ? 4000.0 : spd) / 4000.0 * bw); int peakX = bx + (int)((holdSpd > 4000.0 ? 4000.0 : holdSpd) / 4000.0 * (bw - 2));
@@ -71,7 +97,7 @@ static void RenderLayered(HWND hwnd, int x, int y, int W, int H, bool mini) {
         HBRUSH gHi = CreateSolidBrush(RGB(80, 240, 140)), gMid = CreateSolidBrush(RGB(255, 195, 65)), gLo = CreateSolidBrush(RGB(245, 85, 85));
         for (int i = 0; i < 60; ++i) { double v = g_fpsHist[(g_fpsIdx + i) % 60]; if (v <= 0.1) continue; int h = (int)((v > 75.0 ? 75.0 : v) / 75.0 * 22.0); if (h < 2) h = 2; int sx = 14 + i * 6; RECT sBar{ sx, 94 - h, sx + 4, 94 }; FillRect(mem, &sBar, v >= 55.0 ? gHi : (v >= 35.0 ? gMid : gLo)); }
         DeleteObject(gHi); DeleteObject(gMid); DeleteObject(gLo);
-        if (banner[0]) { SetTextColor(mem, RGB(255, 220, 95)); TextOutA(mem, 10, 102, banner, (int)strlen(banner)); }
+        char widTxt[128]{}; ReadPluginWidget(widTxt, sizeof(widTxt)); if (banner[0]) { SetTextColor(mem, RGB(255, 220, 95)); TextOutA(mem, 10, 102, banner, (int)strlen(banner)); } else if (widTxt[0]) { SetTextColor(mem, g_accent); TextOutA(mem, 10, 102, widTxt, (int)strlen(widTxt)); }
     }
     SelectObject(mem, oldF); DeleteObject(fnt);
     if (px) { for (int i = 0; i < W * H; ++i) { uint32_t c = px[i] & 0x00FFFFFF; uint32_t a = (c == 0x000E1218) ? 225u : 255u; px[i] = (a << 24) | ((((c >> 16) & 0xFF) * a / 255u) << 16) | ((((c >> 8) & 0xFF) * a / 255u) << 8) | ((c & 0xFF) * a / 255u); } }
