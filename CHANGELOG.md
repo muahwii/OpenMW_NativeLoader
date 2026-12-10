@@ -1,4 +1,7 @@
-﻿## v1.26.0
+﻿## v1.27.0
+- **SDK v5 Structured C++ -> Lua Event Ring Buffer:** Added `api->EmitLuaEvent(channel, payload)` (16-entry `Local\OpenMW_PluginEvent` ring buffer) and `I.OpenMWNative.pollPluginEvents()` in OpenMW Lua so native plugins can push ordered discrete events without overwriting `SetSharedState` keys.
+
+## v1.26.0
 - **Live PluginState & PluginCmd Inspector (OpenMW_NativeMonitor.exe):** Added 3 interactive CLI views ([1] Overview, [2] aligned Local\OpenMW_PluginState key-value table with [S]/[X] live filtering and byte-quota usage, [3] loaded OpenMW_Plugins\*.dll inventory + timestamped Local\OpenMW_PluginCmd history), [O] overlay toggle, and [P] interactive PLGCMD|<channel>|<payload> dispatcher.
 
 ## v1.25.0 - 2026-12-10

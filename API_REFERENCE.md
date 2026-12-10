@@ -1,4 +1,4 @@
-# OpenMW_NativeLoader API Reference (v1.26.0)
+# OpenMW_NativeLoader API Reference (v1.27.0)
 
 Build native Windows x64 C++20 plugins and two-way OpenMW-Lua integrations without modifying or recompiling `openmw.exe`.
 
@@ -150,3 +150,6 @@ Every build and GitHub release includes `SHA256SUMS.txt`. Verify extracted DLLs 
 Get-FileHash .\version.dll, .\OpenMW_Plugins\OpenMW_LuaBridge.dll, .\OpenMW_Plugins\OpenMW_Overlay.dll -Algorithm SHA256
 Get-Content .\SHA256SUMS.txt
 ```
+## SDK v5 Event Ring Buffer
+- `EmitLuaEvent(channel, payload)` (C++ SDK v5): Emits a sequenced event into the 16-entry `Local\OpenMW_PluginEvent` ring buffer.
+- `I.OpenMWNative.pollPluginEvents()` (Lua SDK v5): Drains unread `{ seq, channel, payload }` events emitted since the last poll.

@@ -1,9 +1,9 @@
-#pragma once
+﻿#pragma once
 #include <windows.h>
 #include <cstdint>
 #include <cstddef>
 
-#define OPENMW_NATIVE_API_VERSION 4
+#define OPENMW_NATIVE_API_VERSION 5
 
 typedef void (*OpenMWPluginCmdFn)(const char* channel, const char* payload);
 
@@ -20,6 +20,7 @@ struct OpenMWPluginAPI {
     void (*SetSharedState)(const char* key, const char* value);
     void (*RegisterCommandListener)(const char* channel, OpenMWPluginCmdFn callback);
     void (*UnregisterCommandListener)(const char* channel);
+    void (*EmitLuaEvent)(const char* channel, const char* payload);
 };
 
 typedef bool (*OpenMWPluginInitFn)(const OpenMWPluginAPI* api);

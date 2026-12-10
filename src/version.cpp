@@ -1,4 +1,4 @@
-#define NOVER
+﻿#define NOVER
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <psapi.h>
@@ -125,6 +125,35 @@ static void NativeSetSharedState(const char* key, const char* value) {
         memcpy(g_pPlugMap, out.c_str(), out.size() + 1);
     }
 }
+static std::mutex g_evtMtx;
+static std::vector<std::string> g_evtRing;
+static uint32_t g_evtSeq = 0;
+static HANDLE g_hPlugEvtMap = nullptr;
+static char* g_pPlugEvtMap = nullptr;
+
+static void NativeEmitLuaEvent(const char* channel, const char* payload) {
+    if (!channel || !*channel) return;
+    std::lock_guard<std::mutex> lk(g_evtMtx);
+    std::string ch(channel), pay(payload ? payload : "");
+    for (char& c : ch) if (c == '|' || c == ';' || c == ':' || c == '\r' || c == '\n') c = '_';
+    for (char& c : pay) if (c == ';' || c == '\r' || c == '\n') c = ' ';
+    char hdr[64]{};
+    snprintf(hdr, sizeof(hdr), "%u|%s|", ++g_evtSeq, ch.c_str());
+    g_evtRing.emplace_back(std::string(hdr) + pay);
+    if (g_evtRing.size() > 16) g_evtRing.erase(g_evtRing.begin());
+    if (!g_pPlugEvtMap) {
+        if (!g_hPlugEvtMap) g_hPlugEvtMap = CreateFileMappingA(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, 4096, "Local\\OpenMW_PluginEvent");
+        if (g_hPlugEvtMap) g_pPlugEvtMap = (char*)MapViewOfFile(g_hPlugEvtMap, FILE_MAP_ALL_ACCESS, 0, 0, 4096);
+    }
+    if (g_pPlugEvtMap) {
+        std::string out;
+        for (const auto& e : g_evtRing) {
+            if (out.size() + e.size() + 2 >= 4095) break;
+            out += e + "\n";
+        }
+        memcpy(g_pPlugEvtMap, out.c_str(), out.size() + 1);
+    }
+}
 static void NativeRegisterCmd(const char* channel, OpenMWPluginCmdFn cb) {
     if (!channel || !*channel || !cb) return;
     std::lock_guard<std::mutex> lk(g_cmdMtx);
@@ -198,7 +227,7 @@ static DWORD WINAPI Loader(LPVOID) {
     for (HANDLE h = FindFirstFileA((sdir + "\\*.dll").c_str(), &fd); h != INVALID_HANDLE_VALUE;) {
         do { DeleteFileA((sdir + "\\" + fd.cFileName).c_str()); } while (FindNextFileA(h, &fd)); FindClose(h); break;
     }
-    OpenMWPluginAPI api{ OPENMW_NATIVE_API_VERSION, g_base, g_sz, &Log, &Scan, &NativeHook, &NativeUnhook, &NativeReadMemory, &NativeWriteMemory, &NativeSetSharedState, &NativeRegisterCmd, &NativeUnregisterCmd };
+    OpenMWPluginAPI api{ OPENMW_NATIVE_API_VERSION, g_base, g_sz, &Log, &Scan, &NativeHook, &NativeUnhook, &NativeReadMemory, &NativeWriteMemory, &NativeSetSharedState, &NativeRegisterCmd, &NativeUnregisterCmd, &NativeEmitLuaEvent };
     for (HANDLE h = FindFirstFileA((pdir + "\\*.dll").c_str(), &fd); h != INVALID_HANDLE_VALUE;) {
         do {
             if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
