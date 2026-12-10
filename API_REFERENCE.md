@@ -1,4 +1,4 @@
-# OpenMW_NativeLoader API Reference (v1.39.0)
+# OpenMW_NativeLoader API Reference (v1.40.0)
 
 Build native Windows x64 C++20 plugins and two-way OpenMW-Lua integrations without modifying or recompiling `openmw.exe`.
 
@@ -158,11 +158,11 @@ Get-Content .\SHA256SUMS.txt
 - `widgetKey` / `widgetLabel` / `widgetMax`: Binds slot 1 on the HUD to a `Local\OpenMW_PluginState` key (renders a live progress bar when `widgetMax > 0`).
 - `widgetKey2` / `widgetLabel2` / `widgetMax2`: Binds slot 2 on the HUD to a second `Local\OpenMW_PluginState` key (500 ms mtime hot-reloaded).
 
-## SDK v6 Persistent Plugin Config & Overlay Toast (v1.39.0)
+## SDK v6 Persistent Plugin Config & Overlay Toast (v1.40.0)
 - **GetPluginConfig(pluginName, key, defaultVal, outBuf, bufSize)**: Reads key=value from OpenMW_Plugins\<pluginName>.ini into outBuf (falling back to defaultVal).
 - **SetPluginConfig(pluginName, key, value)**: Atomically updates or appends key=value in OpenMW_Plugins\<pluginName>.ini.
 - **Overlay Event Ring Toast (showEventToast=1)**: OpenMW_Overlay.dll monitors Local\OpenMW_PluginEvent and displays new [channel] payload events on the HUD for 3 seconds.
 
-## Lua SDK v6 Plugin Config Helpers (v1.39.0)
+## Lua SDK v6 Plugin Config Helpers (v1.40.0)
 - **I.OpenMWNative.getPluginConfig(pluginName, key, defaultVal)**: Reads key from OpenMW_Plugins\<pluginName>.ini via shared state cache (triggering an async PLGCFG_GET load on first access and returning defaultVal until populated).
 - **I.OpenMWNative.setPluginConfig(pluginName, key, value)**: Persists key=value into OpenMW_Plugins\<pluginName>.ini via PLGCFG_SET and updates cfg_<pluginName>_<key> immediately.

@@ -109,6 +109,53 @@ static std::string ReadLogTail(const std::string& filter) {
     for (size_t i = begin; i < lines.size(); ++i) out += lines[i] + "\n";
     return out.empty() ? "(no matching log entries)\n" : out;
 }
+static std::string ListPluginConfigs(const std::string& filter) {
+    WIN32_FIND_DATAA fd{};
+    HANDLE hFind = FindFirstFileA("OpenMW_Plugins\\*.ini", &fd);
+    if (hFind == INVALID_HANDLE_VALUE) return "  (no .ini files in OpenMW_Plugins\\)\n";
+    std::string out;
+    do {
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+        std::string fn(fd.cFileName);
+        if (!filter.empty() && fn.find(filter) == std::string::npos) continue;
+        out += "  [" + fn + "]\n";
+        FILE* f = fopen(("OpenMW_Plugins\\" + fn).c_str(), "rb");
+        if (f) {
+            char line[512]{}; int shown = 0;
+            while (fgets(line, sizeof(line), f) && shown < 12) {
+                size_t len = strlen(line);
+                while (len > 0 && (line[len - 1] == '\r' || line[len - 1] == '\n')) line[--len] = 0;
+                if (len > 0) { out += std::string("    ") + line + "\n"; ++shown; }
+            }
+            fclose(f);
+        }
+    } while (FindNextFileA(hFind, &fd));
+    FindClose(hFind);
+    return out.empty() ? "  (no matching .ini files)\n" : out;
+}
+static void WritePluginIniKey(const std::string& plugin, const std::string& key, const std::string& val) {
+    CreateDirectoryA("OpenMW_Plugins", nullptr);
+    std::string path = "OpenMW_Plugins\\" + plugin + ".ini";
+    std::vector<std::string> lines;
+    std::string prefix = key + "=", entry = prefix + val;
+    bool replaced = false;
+    if (FILE* f = fopen(path.c_str(), "rb")) {
+        char line[512]{};
+        while (fgets(line, sizeof(line), f)) {
+            size_t len = strlen(line);
+            while (len > 0 && (line[len - 1] == '\r' || line[len - 1] == '\n')) line[--len] = 0;
+            if (strncmp(line, prefix.c_str(), prefix.size()) == 0) {
+                if (!replaced) { lines.push_back(entry); replaced = true; }
+            } else if (len > 0) lines.emplace_back(line);
+        }
+        fclose(f);
+    }
+    if (!replaced) lines.push_back(entry);
+    if (FILE* out = fopen(path.c_str(), "wb")) {
+        for (const auto& l : lines) fprintf(out, "%s\r\n", l.c_str());
+        fclose(out);
+    }
+}
 static void WriteDiagnosticSnapshot(bool alive, const char* b, const char* s, const char* c, const char* e, const std::vector<std::string>& hist) {
     FILE* f = fopen("OpenMW_Monitor_Snapshot.txt", "wb");
     if (!f) return;
@@ -140,7 +187,7 @@ static std::string PromptInput(HANDLE hOut, const char* prompt) {
     return std::string(buf);
 }
 int main() {
-    SetConsoleTitleA("OpenMW_NativeLoader v1.39.0 - Live Inspector & Monitor");
+    SetConsoleTitleA("OpenMW_NativeLoader v1.40.0 - Live Inspector & Monitor");
     HANDLE hOut = GetStdHandle(STD_OUTPUT_HANDLE);
     CONSOLE_CURSOR_INFO ci{ 1, FALSE }; SetConsoleCursorInfo(hOut, &ci);
     system("cls");
@@ -193,6 +240,18 @@ int main() {
                 if (!chan.empty()) { std::string pay = PromptInput(hOut, "PLGCMD Payload: "); SendExtCmd(seq, ("PLGCMD|" + chan + "|" + pay).c_str()); }
                 system("cls"); prevFrame[0] = 0;
             }
+            else if (ch == 'i' || ch == 'I') {
+                std::string plg = PromptInput(hOut, "Plugin INI Name (e.g. CustomPluginTemplate): ");
+                if (!plg.empty()) {
+                    std::string k = PromptInput(hOut, "Config Key: ");
+                    if (!k.empty()) {
+                        std::string v = PromptInput(hOut, "Config Value: ");
+                        WritePluginIniKey(plg, k, v);
+                        SendExtCmd(seq, ("PLGCFG_SET|" + plg + "|" + k + "|" + v).c_str());
+                    }
+                }
+                system("cls"); prevFrame[0] = 0;
+            }
             else if (ch == 'c' || ch == 'C') { system("cls"); prevFrame[0] = 0; }
             else if (ch == 'q' || ch == 'Q') break;
         }
@@ -219,7 +278,7 @@ int main() {
             body += busHdr;
             if (cmdHistory.empty()) body += "  (no commands observed yet - press [P] to dispatch PLGCMD)\n";
             else for (const auto& h : cmdHistory) body += "  " + h + "\n";
-        } else {
+        } else if (viewMode == 4) {
             char evHdr[192]{}; snprintf(evHdr, sizeof(evHdr), "[SDK v5 Event Ring (Local\\OpenMW_PluginEvent)] Filter: %s\n\n", kvFilter.empty() ? "(none)" : kvFilter.c_str());
             body += evHdr;
             if (!curE[0]) {
@@ -240,15 +299,18 @@ int main() {
                     p = nl + 1;
                 }
             }
+        } else {
+            body += "[SDK v6 Plugin Configs (OpenMW_Plugins\\*.ini)]\n" + ListPluginConfigs(kvFilter);
+            body += "\n------------------------------------------------------------\n[Loader Log Tail (OpenMW_NativeLoader.log)]\n" + ReadLogTail(kvFilter);
         }
 
         char frame[16384]{};
         snprintf(frame, sizeof(frame),
-            "=== OpenMW_NativeLoader v1.39.0 Inspector [%s] ===\n"
-            "Views: [1] Overview  [2] PluginState KV  [3] Plugins & CmdBus  [4] Event Ring  (Active: [%d])\n"
+            "=== OpenMW_NativeLoader v1.40.0 Inspector [%s] ===\n"
+            "Views: [1] Overview  [2] PluginState KV  [3] Plugins/Cmd  [4] Event Ring  [5] Config & Log  (Active: [%d])\n"
             "========================================================================\n%s"
             "========================================================================\n"
-            "Actions: [B] Beep  [R] Reload  [F] Flash  [O] Overlay  [E] Ping  [P] PLGCMD\n"
+            "Actions: [B] Beep  [R] Reload  [F] Flash  [O] Overlay  [E] Ping  [P] PLGCMD  [I] Set INI\n"
             "Tools:   [S] Filter   [X] Clear   [D] Snapshot   [K] Clear Log   [C] Redraw   [Q] Quit\n",
             alive ? "CONNECTED" : "WAITING FOR OPENMW.EXE", viewMode, body.c_str());
         if (strcmp(frame, prevFrame) != 0) {

@@ -1,4 +1,8 @@
-﻿## v1.39.0
+﻿## v1.40.0
+- **Monitor View [5] Plugin Config Inspector & [I] Set INI (OpenMW_NativeMonitor.exe):** Added View [5] Config & Log to inspect OpenMW_Plugins\*.ini files and OpenMW_NativeLoader.log live, plus [I] Set INI to write plugin config keys on disk and dispatch PLGCFG_SET to OpenMW.
+- **Overlay Toast Status (OpenMW_Overlay.dll):** Added [Toast:ON/OFF] indicator to the HUD header bar.
+
+## v1.39.0
 - **Lua SDK v6 Plugin Config (getPluginConfig / setPluginConfig):** Upgraded OpenMW_LuaBridge.cpp, player.lua, and global.lua to ersion = 6 (35 Lua symbols) with PLGCFG_GET and PLGCFG_SET handlers backed by OpenMW_Plugins\<PluginName>.ini.
 
 ## v1.38.0
