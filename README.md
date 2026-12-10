@@ -1,4 +1,4 @@
-# OpenMW_NativeLoader (v0.6-wip)
+# OpenMW_NativeLoader (v0.7-wip)
 
 SKSE-style C++ native plugin loader (`version.dll` proxy) and two-way OpenMW-Lua <-> C++ bridge for **OpenMW (Windows x64)**.
 
