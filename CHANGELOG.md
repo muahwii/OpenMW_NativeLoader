@@ -28,3 +28,6 @@
 
 ## v1.9.8 - 2026-12-10
 - Removed duplicate WH_KEYBOARD_LL hook so GetAsyncKeyState F7/F8/F9 polling toggles cleanly without double-triggering.
+
+## v1.9.9 - 2026-12-10
+- Lowered FindOpenMWWindow() client size threshold from 1280x720 to 640x480 (with GetCurrentProcessId() check) so windowed 800x600 dev sessions display the overlay.

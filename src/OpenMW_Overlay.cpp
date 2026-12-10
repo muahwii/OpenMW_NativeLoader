@@ -29,7 +29,7 @@ static HWND FindOpenMWWindow() {
     for (HWND h = GetTopWindow(nullptr); h; h = GetNextWindow(h, GW_HWNDNEXT)) {
         if (h == g_ovWnd || !IsWindowVisible(h) || IsIconic(h)) continue;
         DWORD wp = 0; GetWindowThreadProcessId(h, &wp);
-        if (wp == GetCurrentProcessId()) { RECT rc{}; GetClientRect(h, &rc); if (rc.right - rc.left >= 1280 && rc.bottom - rc.top >= 720) return h; }
+        if (wp == GetCurrentProcessId()) { RECT rc{}; GetClientRect(h, &rc); if (rc.right - rc.left >= 640 && rc.bottom - rc.top >= 480) return h; }
     }
     return nullptr;
 }
