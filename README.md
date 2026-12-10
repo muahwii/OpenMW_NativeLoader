@@ -1,6 +1,6 @@
 # OpenMW_NativeLoader (Work in Progress)
 
-> **⚠️ Work in Progress (`v0.2-wip`):** Active development build. APIs, IPC transport, and plugin headers are subject to change.
+> **⚠️ Work in Progress (`v0.3-wip`):** Active development build. APIs, IPC transport, and plugin headers are subject to change.
 
 An SKSE-style C++ native plugin loader (`version.dll` proxy) and two-way OpenMW-Lua <-> C++ bridge for **OpenMW (Windows x64)**.
 
@@ -10,7 +10,7 @@ An SKSE-style C++ native plugin loader (`version.dll` proxy) and two-way OpenMW-
 - [x] Two-way OpenMW-Lua <-> C++ bridge (`OpenMW_LuaBridge.dll` + `OpenMW_NativeBridge.omwscripts`)
 - [x] Lua `I.OpenMWNative` interface (`rumble`, `beep`, `flashWindow`, `getClipboard`, `setClipboard`, safe memory reads, AoB scans)
 - [ ] Direct shared-memory ring buffer transport (replacing log-tail IPC)
-- [ ] Hot-reloadable C++ sub-DLL lifecycle (`FreeLibrary` / reload without restarting OpenMW)
+- [x] Hot-reloadable C++ sub-DLL lifecycle (`FreeLibrary` / reload without restarting OpenMW)
 
 ## Building from Source (Windows x64)
 Requires **MinGW-w64 (`x86_64-w64-mingw32-g++`)** on your Windows `PATH`:

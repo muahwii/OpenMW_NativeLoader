@@ -6,171 +6,110 @@
 #include <cstdarg>
 #include <vector>
 #include <string>
+#include <atomic>
 #include "openmw_native_api.h"
 
-static HMODULE g_realVersion = nullptr;
-static FILE* g_logFile = nullptr;
-static uintptr_t g_exeBase = 0;
-static size_t g_exeSize = 0;
+static HMODULE g_rv = nullptr;
+static FILE* g_log = nullptr;
+static uintptr_t g_base = 0;
+static size_t g_sz = 0;
+static std::atomic<bool> g_alive{true};
+static int g_gen = 0;
 
-struct LoadedPlugin {
-    HMODULE mod;
-    std::string name;
-    OpenMWPluginShutdownFn shutdown;
-};
-static std::vector<LoadedPlugin> g_plugins;
+struct Plug { HMODULE m; std::string name, src, shd; uint64_t mt; OpenMWPluginShutdownFn shut; };
+static std::vector<Plug> g_plugs;
 
-static void NativeLog(const char* fmt, ...) {
-    if (!g_logFile) return;
-    SYSTEMTIME st;
-    GetLocalTime(&st);
-    fprintf(g_logFile, "[%02d:%02d:%02d.%03d] ", st.wHour, st.wMinute, st.wSecond, st.wMilliseconds);
-    va_list args;
-    va_start(args, fmt);
-    vfprintf(g_logFile, fmt, args);
-    va_end(args);
-    fprintf(g_logFile, "\n");
-    fflush(g_logFile);
+static uint64_t Mtime(const std::string& p) {
+    WIN32_FILE_ATTRIBUTE_DATA d{};
+    return GetFileAttributesExA(p.c_str(), GetFileExInfoStandard, &d) ? (((uint64_t)d.ftLastWriteTime.dwHighDateTime << 32) | d.ftLastWriteTime.dwLowDateTime) : 0;
 }
-
-static uintptr_t NativeFindPattern(const char* pattern) {
-    if (!g_exeBase || !g_exeSize || !pattern) return 0;
-    std::vector<int> bytes;
-    const char* p = pattern;
-    while (*p) {
+static void Log(const char* fmt, ...) {
+    if (!g_log) return;
+    SYSTEMTIME st; GetLocalTime(&st);
+    fprintf(g_log, "[%02d:%02d:%02d.%03d] ", st.wHour, st.wMinute, st.wSecond, st.wMilliseconds);
+    va_list a; va_start(a, fmt); vfprintf(g_log, fmt, a); va_end(a);
+    fprintf(g_log, "\n"); fflush(g_log);
+}
+static uintptr_t Scan(const char* pat) {
+    if (!g_base || !g_sz || !pat) return 0;
+    std::vector<int> b;
+    for (const char* p = pat; *p;) {
         while (*p == ' ') p++;
         if (!*p) break;
-        if (*p == '?') {
-            bytes.push_back(-1);
-            while (*p == '?') p++;
-        } else {
-            bytes.push_back((int)strtoul(p, const_cast<char**>(&p), 16));
-        }
+        if (*p == '?') { b.push_back(-1); while (*p == '?') p++; }
+        else b.push_back((int)strtoul(p, const_cast<char**>(&p), 16));
     }
-    if (bytes.empty()) return 0;
-    const uint8_t* scan = reinterpret_cast<const uint8_t*>(g_exeBase);
-    size_t len = bytes.size();
-    for (size_t i = 0; i + len <= g_exeSize; ++i) {
+    if (b.empty()) return 0;
+    const uint8_t* s = (const uint8_t*)g_base;
+    for (size_t i = 0; i + b.size() <= g_sz; ++i) {
         bool ok = true;
-        for (size_t j = 0; j < len; ++j) {
-            if (bytes[j] != -1 && scan[i + j] != static_cast<uint8_t>(bytes[j])) {
-                ok = false;
-                break;
-            }
-        }
-        if (ok) return g_exeBase + i;
+        for (size_t j = 0; j < b.size(); ++j) if (b[j] != -1 && s[i + j] != (uint8_t)b[j]) { ok = false; break; }
+        if (ok) return g_base + i;
     }
     return 0;
 }
-
-static void InitRealVersion() {
-    if (g_realVersion) return;
-    char sysDir[MAX_PATH];
-    GetSystemDirectoryA(sysDir, MAX_PATH);
-    strcat_s(sysDir, "\\version.dll");
-    g_realVersion = LoadLibraryA(sysDir);
+static void InitVer() {
+    if (g_rv) return;
+    char d[MAX_PATH]; GetSystemDirectoryA(d, MAX_PATH); strcat_s(d, "\\version.dll");
+    g_rv = LoadLibraryA(d);
 }
+#define PROXY(n) extern "C" __declspec(dllexport) void* WINAPI proxy_##n(void* a,void* b,void* c,void* d,void* e,void* f){ InitVer(); using F=void*(WINAPI*)(void*,void*,void*,void*,void*,void*); static F fn=(F)GetProcAddress(g_rv,#n); return fn?fn(a,b,c,d,e,f):nullptr; }
+PROXY(GetFileVersionInfoA) PROXY(GetFileVersionInfoByHandle) PROXY(GetFileVersionInfoExA) PROXY(GetFileVersionInfoExW)
+PROXY(GetFileVersionInfoSizeA) PROXY(GetFileVersionInfoSizeExA) PROXY(GetFileVersionInfoSizeExW) PROXY(GetFileVersionInfoSizeW)
+PROXY(GetFileVersionInfoW) PROXY(VerFindFileA) PROXY(VerFindFileW) PROXY(VerInstallFileA) PROXY(VerInstallFileW)
+PROXY(VerLanguageNameA) PROXY(VerLanguageNameW) PROXY(VerQueryValueA) PROXY(VerQueryValueW)
 
-#define PROXY_FN(name) \
-    extern "C" __declspec(dllexport) void* WINAPI proxy_##name(void* a, void* b, void* c, void* d, void* e, void* f) { \
-        InitRealVersion(); \
-        using Fn = void* (WINAPI*)(void*, void*, void*, void*, void*, void*); \
-        static Fn fn = reinterpret_cast<Fn>(GetProcAddress(g_realVersion, #name)); \
-        return fn ? fn(a, b, c, d, e, f) : nullptr; \
-    }
+static bool LoadShd(const std::string& nm, const std::string& src, const std::string& sdir, const OpenMWPluginAPI& api, Plug& out) {
+    uint64_t mt = Mtime(src); if (!mt) return false;
+    char shd[MAX_PATH]; snprintf(shd, MAX_PATH, "%s\\%s.%d.hot.dll", sdir.c_str(), nm.c_str(), ++g_gen);
+    if (!CopyFileA(src.c_str(), shd, FALSE)) return false;
+    HMODULE m = LoadLibraryA(shd); if (!m) { DeleteFileA(shd); return false; }
+    auto ini = (OpenMWPluginInitFn)GetProcAddress(m, "OpenMWPlugin_Init");
+    auto sht = (OpenMWPluginShutdownFn)GetProcAddress(m, "OpenMWPlugin_Shutdown");
+    if (!ini || !ini(&api)) { FreeLibrary(m); DeleteFileA(shd); return false; }
+    out = { m, nm, src, shd, mt, sht }; return true;
+}
+static void UnloadShd(Plug& p) { if (p.shut) p.shut(); if (p.m) FreeLibrary(p.m); if (!p.shd.empty()) DeleteFileA(p.shd.c_str()); p.m = nullptr; }
 
-PROXY_FN(GetFileVersionInfoA)
-PROXY_FN(GetFileVersionInfoByHandle)
-PROXY_FN(GetFileVersionInfoExA)
-PROXY_FN(GetFileVersionInfoExW)
-PROXY_FN(GetFileVersionInfoSizeA)
-PROXY_FN(GetFileVersionInfoSizeExA)
-PROXY_FN(GetFileVersionInfoSizeExW)
-PROXY_FN(GetFileVersionInfoSizeW)
-PROXY_FN(GetFileVersionInfoW)
-PROXY_FN(VerFindFileA)
-PROXY_FN(VerFindFileW)
-PROXY_FN(VerInstallFileA)
-PROXY_FN(VerInstallFileW)
-PROXY_FN(VerLanguageNameA)
-PROXY_FN(VerLanguageNameW)
-PROXY_FN(VerQueryValueA)
-PROXY_FN(VerQueryValueW)
-
-static DWORD WINAPI LoaderThread(LPVOID) {
-    char exePath[MAX_PATH];
-    GetModuleFileNameA(nullptr, exePath, MAX_PATH);
-    std::string dir(exePath);
-    size_t slash = dir.find_last_of("\\/");
-    if (slash != std::string::npos) dir = dir.substr(0, slash);
-
-    std::string logPath = dir + "\\OpenMW_NativeLoader.log";
-    fopen_s(&g_logFile, logPath.c_str(), "w");
-
-    HMODULE hExe = GetModuleHandleA(nullptr);
+static DWORD WINAPI Loader(LPVOID) {
+    char ex[MAX_PATH]; GetModuleFileNameA(nullptr, ex, MAX_PATH);
+    std::string dir(ex); dir = dir.substr(0, dir.find_last_of("\\/"));
+    fopen_s(&g_log, (dir + "\\OpenMW_NativeLoader.log").c_str(), "w");
     MODULEINFO mi{};
-    if (GetModuleInformation(GetCurrentProcess(), hExe, &mi, sizeof(mi))) {
-        g_exeBase = reinterpret_cast<uintptr_t>(mi.lpBaseOfDll);
-        g_exeSize = mi.SizeOfImage;
-    }
-
-    NativeLog("=== OpenMW Native Plugin Loader v1.0 Initialized ===");
-    NativeLog("Host Executable: %s (Base: 0x%llX, Size: %zu bytes)", exePath, (unsigned long long)g_exeBase, g_exeSize);
-
-    std::string pluginDir = dir + "\\OpenMW_Plugins";
-    CreateDirectoryA(pluginDir.c_str(), nullptr);
-
-    OpenMWPluginAPI api{};
-    api.apiVersion = OPENMW_NATIVE_API_VERSION;
-    api.exeBase = g_exeBase;
-    api.exeSize = g_exeSize;
-    api.Log = &NativeLog;
-    api.FindPattern = &NativeFindPattern;
-
+    if (GetModuleInformation(GetCurrentProcess(), GetModuleHandleA(nullptr), &mi, sizeof(mi))) { g_base = (uintptr_t)mi.lpBaseOfDll; g_sz = mi.SizeOfImage; }
+    Log("=== OpenMW Native Plugin Loader v0.3-wip (Hot-Reload) ===");
+    Log("Host: %s (Base: 0x%llX, Size: %zu)", ex, (unsigned long long)g_base, g_sz);
+    std::string pdir = dir + "\\OpenMW_Plugins", sdir = pdir + "\\.shadow", flg = pdir + "\\reload.flag";
+    CreateDirectoryA(pdir.c_str(), nullptr); CreateDirectoryA(sdir.c_str(), nullptr);
     WIN32_FIND_DATAA fd{};
-    std::string search = pluginDir + "\\*.dll";
-    HANDLE hFind = FindFirstFileA(search.c_str(), &fd);
-    if (hFind != INVALID_HANDLE_VALUE) {
+    for (HANDLE h = FindFirstFileA((sdir + "\\*.dll").c_str(), &fd); h != INVALID_HANDLE_VALUE;) {
+        do { DeleteFileA((sdir + "\\" + fd.cFileName).c_str()); } while (FindNextFileA(h, &fd)); FindClose(h); break;
+    }
+    OpenMWPluginAPI api{ OPENMW_NATIVE_API_VERSION, g_base, g_sz, &Log, &Scan };
+    for (HANDLE h = FindFirstFileA((pdir + "\\*.dll").c_str(), &fd); h != INVALID_HANDLE_VALUE;) {
         do {
             if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
-            std::string fullPath = pluginDir + "\\" + fd.cFileName;
-            HMODULE mod = LoadLibraryA(fullPath.c_str());
-            if (!mod) {
-                NativeLog("[ERROR] Failed to load plugin: %s (err=%lu)", fd.cFileName, GetLastError());
-                continue;
-            }
-            auto initFn = reinterpret_cast<OpenMWPluginInitFn>(GetProcAddress(mod, "OpenMWPlugin_Init"));
-            auto shutFn = reinterpret_cast<OpenMWPluginShutdownFn>(GetProcAddress(mod, "OpenMWPlugin_Shutdown"));
-            if (!initFn) {
-                NativeLog("[WARN] %s has no OpenMWPlugin_Init export; unloading.", fd.cFileName);
-                FreeLibrary(mod);
-                continue;
-            }
-            if (initFn(&api)) {
-                NativeLog("[OK] Loaded native plugin: %s", fd.cFileName);
-                g_plugins.push_back({mod, fd.cFileName, shutFn});
-            } else {
-                NativeLog("[WARN] %s returned false from OpenMWPlugin_Init; unloading.", fd.cFileName);
-                FreeLibrary(mod);
-            }
-        } while (FindNextFileA(hFind, &fd));
-        FindClose(hFind);
+            Plug pl{};
+            if (LoadShd(fd.cFileName, pdir + "\\" + fd.cFileName, sdir, api, pl)) { Log("[OK] Shadow-loaded: %s", fd.cFileName); g_plugs.push_back(pl); }
+        } while (FindNextFileA(h, &fd)); FindClose(h); break;
     }
-    NativeLog("Total active native plugins: %zu", g_plugins.size());
+    while (g_alive.load()) {
+        Sleep(500);
+        bool f = (GetFileAttributesA(flg.c_str()) != INVALID_FILE_ATTRIBUTES);
+        if (f) DeleteFileA(flg.c_str());
+        for (auto& p : g_plugs) {
+            uint64_t mt = Mtime(p.src);
+            if (mt && (f || mt != p.mt)) {
+                Sleep(100); Log("[HOT-RELOAD] %s", p.name.c_str());
+                UnloadShd(p); Plug nw{};
+                if (LoadShd(p.name, p.src, sdir, api, nw)) { p = nw; Log("[HOT-RELOAD] Ready: %s", p.name.c_str()); }
+            }
+        }
+    }
     return 0;
 }
-
-BOOL WINAPI DllMain(HINSTANCE hinst, DWORD reason, LPVOID) {
-    if (reason == DLL_PROCESS_ATTACH) {
-        DisableThreadLibraryCalls(hinst);
-        InitRealVersion();
-        CreateThread(nullptr, 0, LoaderThread, nullptr, 0, nullptr);
-    } else if (reason == DLL_PROCESS_DETACH) {
-        for (auto& p : g_plugins) {
-            if (p.shutdown) p.shutdown();
-            if (p.mod) FreeLibrary(p.mod);
-        }
-        if (g_logFile) fclose(g_logFile);
-    }
+BOOL WINAPI DllMain(HINSTANCE hi, DWORD r, LPVOID) {
+    if (r == DLL_PROCESS_ATTACH) { DisableThreadLibraryCalls(hi); InitVer(); CreateThread(nullptr, 0, Loader, nullptr, 0, nullptr); }
+    else if (r == DLL_PROCESS_DETACH) { g_alive.store(false); for (auto& p : g_plugs) UnloadShd(p); if (g_log) fclose(g_log); }
     return TRUE;
 }
