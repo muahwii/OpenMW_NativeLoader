@@ -1,11 +1,15 @@
 local vfs = require('openmw.vfs')
 local function cmd(c) print("__OMWSE__:" .. c) end
 local function st()
-    if not vfs.fileExists("native_state.lua") then return { loaded = false } end
-    local f = vfs.open("native_state.lua"); if not f then return { loaded = false } end
+    if not vfs.fileExists("native_state.txt") then return { loaded = false } end
+    local f = vfs.open("native_state.txt"); if not f then return { loaded = false } end
     local t = f:read("*a"); f:close()
-    local fn = loadstring(t); local ok, res = pcall(fn or function() end)
-    return (ok and type(res) == "table") and res or { loaded = false }
+    local res = {}
+    for k, v in t:gmatch("([%w_]+)=([^\r\n]*)") do res[k] = v end
+    res.loaded = (res.loaded == "1")
+    res.apiVersion = tonumber(res.apiVersion) or 0
+    res.reloadCount = tonumber(res.reloadCount) or 0
+    return res
 end
 local api = {
     version = 2,

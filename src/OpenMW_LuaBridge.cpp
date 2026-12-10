@@ -72,7 +72,7 @@ static void DiscoverPaths() {
                 while (!dir.empty() && (dir.back() == '"' || dir.back() == '\r')) dir.pop_back();
             }
             for (char& ch : dir) if (ch == '/') ch = '\\';
-            g_statePath = dir + "\\native_state.lua";
+            g_statePath = dir + "\\native_state.txt";
         }
     }
     if (g_statePath.empty()) g_statePath = exeDir + "\\OpenMW_NativeBridge_state.lua";
@@ -112,7 +112,7 @@ static void SetClip(const std::string& s) {
 static void WriteState() {
     if (g_statePath.empty()) return;
     char b[4096];
-    snprintf(b, sizeof(b), "return{loaded=true,apiVersion=2,exeBase=\"0x%llX\",reloadCount=%d,clipboard=\"%s\",lastMem=\"%s\",lastScan=\"%s\"}\n",
+    snprintf(b, sizeof(b), "loaded=1\napiVersion=2\nexeBase=0x%llX\nreloadCount=%d\nclipboard=%s\nlastMem=%s\nlastScan=%s\n",
         (unsigned long long)(g_api ? g_api->exeBase : 0), g_reloads, Esc(GetClip()).c_str(), Esc(g_mem).c_str(), Esc(g_scan).c_str());
     HANDLE h = CreateFileA(g_statePath.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, 0, nullptr);
     if (h != INVALID_HANDLE_VALUE) { DWORD w; WriteFile(h, b, (DWORD)strlen(b), &w, nullptr); CloseHandle(h); }
