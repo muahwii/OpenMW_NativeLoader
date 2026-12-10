@@ -25,7 +25,7 @@ static HWND FindOpenMWWindow() {
     return best;
 }
 
-static int g_lastOvTog = -1, g_ovPosX = 18, g_ovPosY = 18; static COLORREF g_accent = g_accent; static void ParseFrame(double& fpsOut, double& msOut) { HANDLE hf = OpenFileMappingA(FILE_MAP_READ, FALSE, "Local\\OpenMW_EngineFrame"); if (!hf) return; if (const char* p = (const char*)MapViewOfFile(hf, FILE_MAP_READ, 0, 0, 512)) { if (const char* s = strstr(p, "realFps=")) fpsOut = atof(s + 8); if (const char* s = strstr(p, "frameMs=")) msOut = atof(s + 8); UnmapViewOfFile(p); } CloseHandle(hf); } static void ParseShared(char* baseOut, double& peakSpd, uint64_t& qpcUs, int& reloads, char* bannerOut) {
+static int g_lastOvTog = -1, g_ovPosX = 18, g_ovPosY = 18; static COLORREF g_accent = RGB(64, 180, 255); static void ParseFrame(double& fpsOut, double& msOut) { HANDLE hf = OpenFileMappingA(FILE_MAP_READ, FALSE, "Local\\OpenMW_EngineFrame"); if (!hf) return; if (const char* p = (const char*)MapViewOfFile(hf, FILE_MAP_READ, 0, 0, 512)) { if (const char* s = strstr(p, "realFps=")) fpsOut = atof(s + 8); if (const char* s = strstr(p, "frameMs=")) msOut = atof(s + 8); UnmapViewOfFile(p); } CloseHandle(hf); } static void ParseShared(char* baseOut, double& peakSpd, uint64_t& qpcUs, int& reloads, char* bannerOut) {
     HANDLE hm = OpenFileMappingA(FILE_MAP_READ, FALSE, "Local\\OpenMW_NativeBridge");
     if (!hm) return;
     const char* p = (const char*)MapViewOfFile(hm, FILE_MAP_READ, 0, 0, 4096);
@@ -93,7 +93,7 @@ static DWORD WINAPI OverlayThread(LPVOID) {
         if (show) {
             POINT pt{ g_ovPosX, g_ovPosY }; ClientToScreen(game, &pt);
             SetWindowPos(g_ovWnd, HWND_TOPMOST, pt.x, pt.y, 370, 92, SWP_NOACTIVATE | SWP_SHOWWINDOW);
-            if (GetTickCount64() - lastPaint >= 33) { InvalidateRect(g_ovWnd, nullptr, FALSE); lastPaint = GetTickCount64(); }
+            if (GetTickCount64() - lastPaint >= 33) { ShowWindow(g_ovWnd, SW_SHOWNOACTIVATE); InvalidateRect(g_ovWnd, nullptr, FALSE); UpdateWindow(g_ovWnd); lastPaint = GetTickCount64(); }
         } else {
             ShowWindow(g_ovWnd, SW_HIDE);
         }
