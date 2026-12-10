@@ -1,3 +1,6 @@
+## v1.22.0 - 2026-12-10
+- Upgraded C++ SDK to OPENMW_NATIVE_API_VERSION 4 (RegisterCommandListener and UnregisterCommandListener via Local\OpenMW_PluginCmd) and added I.OpenMWNative.sendPluginCommand(channel, payload) (ersion = 4) for full two-way Lua <-> C++ plugin messaging.
+
 ## v1.21.0 - 2026-12-10
 - Upgraded C++ SDK to OPENMW_NATIVE_API_VERSION 3 (ReadMemory, WriteMemory, and SetSharedState via Local\OpenMW_PluginState), added I.OpenMWNative.getPluginValue(key) to OpenMW_LuaBridge.dll and Lua scripts, and updated CustomPluginTemplate.cpp + API_REFERENCE.md.
 

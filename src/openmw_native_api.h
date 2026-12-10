@@ -3,7 +3,9 @@
 #include <cstdint>
 #include <cstddef>
 
-#define OPENMW_NATIVE_API_VERSION 3
+#define OPENMW_NATIVE_API_VERSION 4
+
+typedef void (*OpenMWPluginCmdFn)(const char* channel, const char* payload);
 
 struct OpenMWPluginAPI {
     uint32_t apiVersion;
@@ -16,6 +18,8 @@ struct OpenMWPluginAPI {
     bool (*ReadMemory)(uintptr_t addr, void* outBuf, size_t len);
     bool (*WriteMemory)(uintptr_t addr, const void* data, size_t len);
     void (*SetSharedState)(const char* key, const char* value);
+    void (*RegisterCommandListener)(const char* channel, OpenMWPluginCmdFn callback);
+    void (*UnregisterCommandListener)(const char* channel);
 };
 
 typedef bool (*OpenMWPluginInitFn)(const OpenMWPluginAPI* api);

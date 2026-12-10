@@ -17,7 +17,8 @@ local KEY_MAP = {
     F1=4096, F2=8192, F3=16384, F4=32768, F5=65536, F6=131072, F7=262144, F8=524288, F10=1048576, F12=2097152
 }
 local api = {
-    version = 3,
+    version = 4,
+    sendPluginCommand = function(ch, pay) if type(ch)=="string" and ch~="" then cmd("PLGCMD|" .. ch:gsub("[\r\n|]","") .. "|" .. tostring(pay or ""):gsub("[\r\n]"," ")) end end,
     getPluginValue = function(k) return tostring(st()[tostring(k or "")] or "") end,
     isLoaded = function() return st().loaded == true end,
     getState = st,

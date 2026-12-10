@@ -24,6 +24,11 @@ static std::vector<Plug> g_plugs;
 static std::mutex g_stateMtx;
 static std::map<std::string, std::string> g_sharedState;
 static HANDLE g_hPlugMap = nullptr;
+static std::mutex g_cmdMtx;
+static std::map<std::string, OpenMWPluginCmdFn> g_cmdListeners;
+static HANDLE g_hPlugCmdMap = nullptr;
+static char* g_pPlugCmdMap = nullptr;
+static uint32_t g_lastPlugCmdSeq = 0;
 static char* g_pPlugMap = nullptr;
 
 static uint64_t Mtime(const std::string& p) {
@@ -120,6 +125,42 @@ static void NativeSetSharedState(const char* key, const char* value) {
         memcpy(g_pPlugMap, out.c_str(), out.size() + 1);
     }
 }
+static void NativeRegisterCmd(const char* channel, OpenMWPluginCmdFn cb) {
+    if (!channel || !*channel || !cb) return;
+    std::lock_guard<std::mutex> lk(g_cmdMtx);
+    g_cmdListeners[channel] = cb;
+}
+static void NativeUnregisterCmd(const char* channel) {
+    if (!channel || !*channel) return;
+    std::lock_guard<std::mutex> lk(g_cmdMtx);
+    g_cmdListeners.erase(channel);
+}
+static void PollPluginCommands() {
+    if (!g_pPlugCmdMap) {
+        if (!g_hPlugCmdMap) g_hPlugCmdMap = CreateFileMappingA(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, 4096, "Local\\OpenMW_PluginCmd");
+        if (g_hPlugCmdMap) g_pPlugCmdMap = (char*)MapViewOfFile(g_hPlugCmdMap, FILE_MAP_ALL_ACCESS, 0, 0, 4096);
+    }
+    if (!g_pPlugCmdMap || !g_pPlugCmdMap[0]) return;
+    char snap[4096]{};
+    memcpy(snap, g_pPlugCmdMap, 4095);
+    char* p1 = strchr(snap, '|');
+    if (!p1) return;
+    *p1 = '\0';
+    uint32_t seq = (uint32_t)strtoul(snap, nullptr, 10);
+    if (!seq || seq == g_lastPlugCmdSeq) return;
+    g_lastPlugCmdSeq = seq;
+    char* p2 = strchr(p1 + 1, '|');
+    if (!p2) return;
+    *p2 = '\0';
+    std::string ch(p1 + 1), pay(p2 + 1);
+    OpenMWPluginCmdFn cb = nullptr;
+    {
+        std::lock_guard<std::mutex> lk(g_cmdMtx);
+        auto it = g_cmdListeners.find(ch);
+        if (it != g_cmdListeners.end()) cb = it->second;
+    }
+    if (cb) cb(ch.c_str(), pay.c_str());
+}
 static void InitVer() {
     if (g_rv) return;
     char d[MAX_PATH]; GetSystemDirectoryA(d, MAX_PATH); strcat_s(d, "\\version.dll");
@@ -157,7 +198,7 @@ static DWORD WINAPI Loader(LPVOID) {
     for (HANDLE h = FindFirstFileA((sdir + "\\*.dll").c_str(), &fd); h != INVALID_HANDLE_VALUE;) {
         do { DeleteFileA((sdir + "\\" + fd.cFileName).c_str()); } while (FindNextFileA(h, &fd)); FindClose(h); break;
     }
-    OpenMWPluginAPI api{ OPENMW_NATIVE_API_VERSION, g_base, g_sz, &Log, &Scan, &NativeHook, &NativeUnhook, &NativeReadMemory, &NativeWriteMemory, &NativeSetSharedState };
+    OpenMWPluginAPI api{ OPENMW_NATIVE_API_VERSION, g_base, g_sz, &Log, &Scan, &NativeHook, &NativeUnhook, &NativeReadMemory, &NativeWriteMemory, &NativeSetSharedState, &NativeRegisterCmd, &NativeUnregisterCmd };
     for (HANDLE h = FindFirstFileA((pdir + "\\*.dll").c_str(), &fd); h != INVALID_HANDLE_VALUE;) {
         do {
             if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
@@ -165,8 +206,12 @@ static DWORD WINAPI Loader(LPVOID) {
             if (LoadShd(fd.cFileName, pdir + "\\" + fd.cFileName, sdir, api, pl)) { Log("[OK] Shadow-loaded: %s", fd.cFileName); g_plugs.push_back(pl); }
         } while (FindNextFileA(h, &fd)); FindClose(h); break;
     }
+    uint64_t tHot = GetTickCount64();
     while (g_alive.load()) {
-        Sleep(500);
+        Sleep(25);
+        PollPluginCommands();
+        if (GetTickCount64() - tHot < 500) continue;
+        tHot = GetTickCount64();
         bool f = (GetFileAttributesA(flg.c_str()) != INVALID_FILE_ATTRIBUTES);
         if (f) DeleteFileA(flg.c_str());
         for (auto& p : g_plugs) {
