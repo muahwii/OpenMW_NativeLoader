@@ -101,20 +101,34 @@ static void RenderLayered(HWND hwnd, int x, int y, int W, int H, bool mini) {
     HDC scr = GetDC(nullptr), mem = CreateCompatibleDC(scr);
     BITMAPINFO bi{}; bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER); bi.bmiHeader.biWidth = W; bi.bmiHeader.biHeight = -H; bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 32;
     uint32_t* px = nullptr; HBITMAP bmp = CreateDIBSection(scr, &bi, DIB_RGB_COLORS, (void**)&px, nullptr, 0); HBITMAP oldBmp = (HBITMAP)SelectObject(mem, bmp);
+    static int s_lastHits = -1; static ULONGLONG s_combatUntil = 0; ULONGLONG now = GetTickCount64();
+    if (HANDLE hm0 = OpenFileMappingA(FILE_MAP_READ, FALSE, "Local\OpenMW_PluginState")) {
+        if (const char* sp0 = (const char*)MapViewOfFile(hm0, FILE_MAP_READ, 0, 0, 4096)) {
+            if (const char* hk = strstr(sp0, "customPluginHits=")) {
+                int ch = atoi(hk + 17);
+                if (s_lastHits >= 0 && ch > s_lastHits) s_combatUntil = now + 2500;
+                s_lastHits = ch;
+            }
+            UnmapViewOfFile(sp0);
+        }
+        CloseHandle(hm0);
+    }
+    bool inCombat = (now < s_combatUntil);
+    COLORREF actAccent = inCombat ? RGB(255, 75, 85) : g_accent;
     RECT rc{0, 0, W, H}; HBRUSH bg = CreateSolidBrush(RGB(14, 18, 24)); FillRect(mem, &rc, bg); DeleteObject(bg);
-    HPEN pen = CreatePen(PS_SOLID, 2, g_accent); SelectObject(mem, pen); SelectObject(mem, GetStockObject(NULL_BRUSH)); Rectangle(mem, 0, 0, W, H); DeleteObject(pen);
+    HPEN pen = CreatePen(PS_SOLID, 2, actAccent); SelectObject(mem, pen); SelectObject(mem, GetStockObject(NULL_BRUSH)); Rectangle(mem, 0, 0, W, H); DeleteObject(pen);
     char baseStr[32] = "0x0", banner[96] = {0}; double spd = 0.0, fps = 0.0, fms = 0.0; int rel = 0, ram = 0;
     ParseShared(baseStr, spd, rel, ram, banner); ParseFrame(fps, fms);
-    static double holdSpd = 0.0; static ULONGLONG holdTick = 0; ULONGLONG now = GetTickCount64();
+    static double holdSpd = 0.0; static ULONGLONG holdTick = 0;
     if (spd >= holdSpd || now - holdTick > 1500) { holdSpd = spd; holdTick = now; }
     SetBkMode(mem, TRANSPARENT);
     HFONT fnt = CreateFontA(15, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE, ANSI_CHARSET, 0, 0, NONANTIALIASED_QUALITY, FIXED_PITCH, "Consolas");
     HFONT oldF = (HFONT)SelectObject(mem, fnt);
     if (mini) {
         char mline[128]; snprintf(mline, sizeof(mline), "FPS:%4.0f | %4.0fpx/s | %dMB [F10]", fps, spd, ram);
-        SetTextColor(mem, g_accent); TextOutA(mem, 8, 6, mline, (int)strlen(mline));
+        SetTextColor(mem, actAccent); TextOutA(mem, 8, 6, mline, (int)strlen(mline));
     } else {
-        SetTextColor(mem, g_accent); char hdr[96]{}; AppendTelemetrySample(now, fps, fms, ram, spd); snprintf(hdr, sizeof(hdr), "OpenMW_NativeLoader v2.0.0 [%sToast:%s]", g_recCsv.load() ? "REC|" : "", g_showToast ? "ON" : "OFF"); TextOutA(mem, 10, 8, hdr, (int)strlen(hdr));
+        SetTextColor(mem, actAccent); char hdr[96]{}; AppendTelemetrySample(now, fps, fms, ram, spd); snprintf(hdr, sizeof(hdr), "OpenMW_NativeLoader v2.1.0 [%s%sToast:%s]", inCombat ? "COMBAT|" : "", g_recCsv.load() ? "REC|" : "", g_showToast ? "ON" : "OFF"); TextOutA(mem, 10, 8, hdr, (int)strlen(hdr));
         char line1[128], line2[128]; snprintf(line1, sizeof(line1), "FPS:%4.1f (%.1fms) | %dMB | Rel:%d", fps, fms, ram, rel); snprintf(line2, sizeof(line2), "Flick: %5.0f px/s (Peak %4.0f)", spd, holdSpd);
         SetTextColor(mem, RGB(230, 240, 250)); TextOutA(mem, 10, 28, line1, (int)strlen(line1)); TextOutA(mem, 10, 48, line2, (int)strlen(line2));
         const int bx = 250, bw = 134; int barW = (int)((spd > 4000.0 ? 4000.0 : spd) / 4000.0 * bw); int peakX = bx + (int)((holdSpd > 4000.0 ? 4000.0 : holdSpd) / 4000.0 * (bw - 2));

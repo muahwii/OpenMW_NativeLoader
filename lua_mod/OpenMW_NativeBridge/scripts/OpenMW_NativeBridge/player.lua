@@ -192,6 +192,11 @@ return { interfaceName="OpenMWNative", interface=api,
             api.beep(620, 60)
             api.setOverlayBanner(tostring(pay or "MILESTONE!"), 3000)
         end)
+        api.onEvent("achievement_unlocked", function(pay)
+            api.beep(740, 55); api.beep(980, 75)
+            api.setOverlayBanner("ACHIEVEMENT: " .. tostring(pay or "UNLOCKED"), 3800)
+            ui.showMessage("[Achievement Unlocked] " .. tostring(pay or ""))
+        end)
         local okI, ifaces = pcall(require, 'openmw.interfaces')
         if okI and ifaces and ifaces.Combat and ifaces.Combat.addOnHitHandler then
             ifaces.Combat.addOnHitHandler(function(attack)
@@ -229,7 +234,23 @@ return { interfaceName="OpenMWNative", interface=api,
         end
     end,
     onKeyPress=function(k)
-        if k.code == input.KEY.F6 then
+        if k.code == input.KEY.F5 then
+            local idx = (api.getPluginConfigInt("OpenMW_NativeBridge", "quickActionIdx", 0) % 4) + 1
+            api.setPluginConfigInt("OpenMW_NativeBridge", "quickActionIdx", idx)
+            if idx == 1 then
+                local dlls = table.concat(api.getLoadedPlugins(), ", ")
+                api.setOverlayBanner("[F5 1/4] Plugins: " .. (dlls ~= "" and dlls or "none"), 3000)
+            elseif idx == 2 then
+                api.sendPluginCommand("custom_ping", "f5_quick_ping")
+            elseif idx == 3 then
+                api.startTelemetryRecording()
+                api.setOverlayBanner("[F5 3/4] Telemetry Recording STARTED (F11 to stop)", 2800)
+            else
+                api.reloadPlugins()
+                api.setOverlayBanner("[F5 4/4] Hot-Reloading Native C++ Plugins...", 2800)
+            end
+            api.beep(540, 50)
+        elseif k.code == input.KEY.F6 then
             local cs = api.getCareerStats()
             local summary = string.format("Kills: %d | Best Hit: %d DMG | Cells: %d | Sessions: %d", cs.kills, cs.bestHit, cs.cells, cs.sessions)
             api.beep(660, 65)

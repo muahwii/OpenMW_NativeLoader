@@ -1,4 +1,4 @@
-# OpenMW_NativeLoader (v2.0.0)
+# OpenMW_NativeLoader (v2.1.0)
 
 Native Windows x64 plugin loader (`version.dll` proxy), two-way OpenMW-Lua <-> C++20 bridge (`SDK v9`), transparent GDI+ overlay HUD, and live console inspector (`OpenMW_NativeMonitor.exe`) for **OpenMW 0.49, 0.50, and 0.51+**.
 
@@ -9,6 +9,7 @@ Native Windows x64 plugin loader (`version.dll` proxy), two-way OpenMW-Lua <-> C
 - **`OpenMW_NativeMonitor.exe` (5-View Live Console Inspector):** Real-time memory map inspector, live `PLGCMD` dispatcher, event ring viewer, and on-disk `.ini` editor.
 
 ## In-Game Gameplay & Overlay Hotkeys
+- **`F5`**: Cycle Native Quick-Actions (1: List Loaded DLLs, 2: Ping C++ Plugin, 3: Start Telemetry Recording, 4: Hot-Reload C++ Plugins).
 - **`F6`**: Display persistent RPG Career Stats (`Kills`, `Best Hit DMG`, `Cells Visited`, `Sessions`) on the HUD banner and message box.
 - **`F7`**: Toggle overlay visibility.
 - **`F8`**: Cycle through 5 overlay accent themes.

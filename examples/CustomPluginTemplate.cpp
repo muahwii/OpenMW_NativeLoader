@@ -29,6 +29,10 @@ static void OnCellChanged(const char*, const char* payload) {
         g_api->SetSharedState("customPluginCells", num);
         g_api->SetSharedState("customPluginLastCell", payload ? payload : "");
     }
+    if (cells >= 10 && g_api->GetPluginConfigInt && g_api->SetPluginConfigInt && g_api->GetPluginConfigInt("CustomPluginTemplate", "ach_explorer", 0) == 0) {
+        g_api->SetPluginConfigInt("CustomPluginTemplate", "ach_explorer", 1);
+        if (g_api->EmitLuaEvent) g_api->EmitLuaEvent("achievement_unlocked", "EXPLORER (10 Cells Visited)");
+    }
 }
 
 static void OnCombatHit(const char*, const char* payload) {
@@ -52,6 +56,20 @@ static void OnCombatHit(const char*, const char* payload) {
     char hBuf[32]{}, kBuf[32]{}, bBuf[32]{};
     snprintf(hBuf, sizeof(hBuf), "%d", hits); snprintf(kBuf, sizeof(kBuf), "%d", kills); snprintf(bBuf, sizeof(bBuf), "%d", dmgInt > prevBest ? dmgInt : prevBest);
     if (g_api->SetSharedState) { g_api->SetSharedState("customPluginHits", hBuf); g_api->SetSharedState("customPluginKills", kBuf); g_api->SetSharedState("customPluginBestHit", bBuf); }
+    if (g_api->GetPluginConfigInt && g_api->SetPluginConfigInt && g_api->EmitLuaEvent) {
+        if (hits >= 1 && g_api->GetPluginConfigInt("CustomPluginTemplate", "ach_firstBlood", 0) == 0) {
+            g_api->SetPluginConfigInt("CustomPluginTemplate", "ach_firstBlood", 1);
+            g_api->EmitLuaEvent("achievement_unlocked", "FIRST BLOOD");
+        }
+        if (dmgInt >= 30 && g_api->GetPluginConfigInt("CustomPluginTemplate", "ach_heavyHitter", 0) == 0) {
+            g_api->SetPluginConfigInt("CustomPluginTemplate", "ach_heavyHitter", 1);
+            g_api->EmitLuaEvent("achievement_unlocked", "HEAVY HITTER (30+ DMG)");
+        }
+        if (kills >= 25 && g_api->GetPluginConfigInt("CustomPluginTemplate", "ach_slayer", 0) == 0) {
+            g_api->SetPluginConfigInt("CustomPluginTemplate", "ach_slayer", 1);
+            g_api->EmitLuaEvent("achievement_unlocked", "SLAYER (25 Kills)");
+        }
+    }
     if (g_api->EmitLuaEvent) g_api->EmitLuaEvent("combat_ack", payload ? payload : hBuf);
 }
 
