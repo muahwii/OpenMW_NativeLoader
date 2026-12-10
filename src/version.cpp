@@ -82,7 +82,7 @@ static void InitVer() {
     char d[MAX_PATH]; GetSystemDirectoryA(d, MAX_PATH); strcat_s(d, "\\version.dll");
     g_rv = LoadLibraryA(d);
 }
-#define PROXY(n) extern "C" __declspec(dllexport) void* WINAPI proxy_##n(void* a,void* b,void* c,void* d,void* e,void* f){ InitVer(); using F=void*(WINAPI*)(void*,void*,void*,void*,void*,void*); static F fn=(F)GetProcAddress(g_rv,#n); return fn?fn(a,b,c,d,e,f):nullptr; }
+#define PROXY(n) extern "C" __declspec(dllexport) void* WINAPI proxy_##n(void* a,void* b,void* c,void* d,void* e,void* f){ InitVer(); using F=void*(WINAPI*)(void*,void*,void*,void*,void*,void*); static F fn=(F)(void*)GetProcAddress(g_rv,#n); return fn?fn(a,b,c,d,e,f):nullptr; }
 PROXY(GetFileVersionInfoA) PROXY(GetFileVersionInfoByHandle) PROXY(GetFileVersionInfoExA) PROXY(GetFileVersionInfoExW)
 PROXY(GetFileVersionInfoSizeA) PROXY(GetFileVersionInfoSizeExA) PROXY(GetFileVersionInfoSizeExW) PROXY(GetFileVersionInfoSizeW)
 PROXY(GetFileVersionInfoW) PROXY(VerFindFileA) PROXY(VerFindFileW) PROXY(VerInstallFileA) PROXY(VerInstallFileW)
@@ -93,7 +93,7 @@ static bool LoadShd(const std::string& nm, const std::string& src, const std::st
     char shd[MAX_PATH]; snprintf(shd, MAX_PATH, "%s\\%s.%d.hot.dll", sdir.c_str(), nm.c_str(), ++g_gen);
     if (!CopyFileA(src.c_str(), shd, FALSE)) return false;
     HMODULE m = LoadLibraryA(shd); if (!m) { DeleteFileA(shd); return false; }
-    auto ini = (OpenMWPluginInitFn)GetProcAddress(m, "OpenMWPlugin_Init");
+    auto ini = (OpenMWPluginInitFn)(void*)GetProcAddress(m, "OpenMWPlugin_Init");
     auto sht = (OpenMWPluginShutdownFn)GetProcAddress(m, "OpenMWPlugin_Shutdown");
     if (!ini || !ini(&api)) { FreeLibrary(m); DeleteFileA(shd); return false; }
     out = { m, nm, src, shd, mt, sht }; return true;

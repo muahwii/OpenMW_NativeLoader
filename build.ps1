@@ -1,7 +1,7 @@
 param([switch]$Deploy, [switch]$Clean)
 if ($Clean -and (Test-Path dist)) { Remove-Item dist -Recurse -Force }
 New-Item -ItemType Directory -Path dist\examples -Force | Out-Null
-$flags = @("-O2", "-shared", "-std=c++20", "-Wall", "-Wextra", "-Wno-unused-parameter", "-Wno-cast-function-type", "-Wno-misleading-indentation", "-Isrc", "-static-libgcc", "-static-libstdc++")
+$flags = @("-O2", "-shared", "-std=c++20", "-Wall", "-Wextra", "-Isrc", "-static-libgcc", "-static-libstdc++")
 & x86_64-w64-mingw32-g++ @flags src\version.cpp src\version.def -o dist\version.dll; if ($LASTEXITCODE -ne 0) { exit 1 }
 & x86_64-w64-mingw32-g++ @flags src\OpenMW_LuaBridge.cpp -o dist\OpenMW_LuaBridge.dll -lxinput -lwinmm; if ($LASTEXITCODE -ne 0) { exit 1 }
 & x86_64-w64-mingw32-g++ @flags src\OpenMW_Overlay.cpp -o dist\OpenMW_Overlay.dll -lgdi32 -luser32 -ldwmapi; if ($LASTEXITCODE -ne 0) { exit 1 }
