@@ -218,6 +218,14 @@ static void Exec(const std::string& c) {
             g_api->GetPluginConfig(plg.c_str(), key.c_str(), defv.c_str(), out, sizeof(out));
             if (g_api->SetSharedState) g_api->SetSharedState(("cfg_" + plg + "_" + key).c_str(), out);
         }
+    } else if (c.rfind("OV_BIND|", 0) == 0 && g_api && g_api->SetPluginConfig) {
+        size_t b1 = c.find('|', 8);
+        size_t b2 = (b1 != std::string::npos) ? c.find('|', b1 + 1) : std::string::npos;
+        if (b1 != std::string::npos && b2 != std::string::npos) {
+            std::string hexVk = c.substr(8, b1 - 8), ch = c.substr(b1 + 1, b2 - b1 - 1), pay = c.substr(b2 + 1);
+            g_api->SetPluginConfig("overlay_config", "bindKey", hexVk.c_str());
+            g_api->SetPluginConfig("overlay_config", "bindCmd", (ch + "|" + pay).c_str());
+        }
     } else if (c.rfind("FWRITE|", 0) == 0) {
         size_t bar = c.find('|', 7);
         if (bar != std::string::npos) {

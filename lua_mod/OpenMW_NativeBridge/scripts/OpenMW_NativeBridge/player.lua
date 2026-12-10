@@ -19,6 +19,7 @@ local KEY_MAP = {
 local lastEvtSeq = 0
 local api = {
     version = 6,
+    bindKeyCommand = function(hexVk, ch, pay) if type(ch)=="string" and ch~="" then cmd("OV_BIND|" .. tostring(hexVk or "0x0"):gsub("[^0-9A-Fa-fxX]","") .. "|" .. ch:gsub("[\r\n|]","") .. "|" .. tostring(pay or ""):gsub("[\r\n]"," ")) end end,
     getPluginConfig = function(plg, key, defVal)
         local p = tostring(plg or ""):gsub("[^%w_-]", "")
         local k = tostring(key or ""):gsub("[^%w_.-]", "")

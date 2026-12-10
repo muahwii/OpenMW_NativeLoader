@@ -1,4 +1,7 @@
-﻿## v1.40.0
+﻿## v1.41.0
+- **Native Hotkey-to-PLGCMD Bindings (indKey / indCmd & I.OpenMWNative.bindKeyCommand):** Added indKey and indCmd support in OpenMW_Overlay.dll (overlay_config.ini) plus I.OpenMWNative.bindKeyCommand(hexVk, channel, payload) (36 Lua methods) to trigger plugin commands directly on native key press without Lua polling.
+
+## v1.40.0
 - **Monitor View [5] Plugin Config Inspector & [I] Set INI (OpenMW_NativeMonitor.exe):** Added View [5] Config & Log to inspect OpenMW_Plugins\*.ini files and OpenMW_NativeLoader.log live, plus [I] Set INI to write plugin config keys on disk and dispatch PLGCFG_SET to OpenMW.
 - **Overlay Toast Status (OpenMW_Overlay.dll):** Added [Toast:ON/OFF] indicator to the HUD header bar.
 
