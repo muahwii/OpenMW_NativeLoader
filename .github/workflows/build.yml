@@ -1,4 +1,4 @@
-name: Build & Release OpenMW_NativeLoader (x64)
+﻿name: Build & Release OpenMW_NativeLoader (x64)
 on:
   push:
     branches: [ main ]

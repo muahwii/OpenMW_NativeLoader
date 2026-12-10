@@ -1,4 +1,7 @@
-﻿## v1.29.0
+﻿## v1.30.0
+- **Automated ChitScript CI Audit:** Added a `ChitScript --cli lua_mod/OpenMW_NativeBridge --fail-on-warn` step to GitHub Actions `build.yml` so every commit and release validates Lua bridge compatibility automatically.
+
+## v1.29.0
 - **PluginState-Bound Overlay Widget (OpenMW_Overlay.dll):** Added `widgetKey` and `widgetLabel` in `overlay_config.ini` (500 ms hot-reloaded) to render live `Local\OpenMW_PluginState` values directly on the HUD.
 - **SDK v5 Plugin Template & Repo Cleanup:** Updated `examples\CustomPluginTemplate.cpp` to demonstrate SDK v5 `EmitLuaEvent` + `RegisterCommandListener` + `SetSharedState`, and removed stray root artifact.
 
