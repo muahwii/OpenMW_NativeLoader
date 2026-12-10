@@ -95,7 +95,7 @@ static std::string PromptInput(HANDLE hOut, const char* prompt) {
     return std::string(buf);
 }
 int main() {
-    SetConsoleTitleA("OpenMW_NativeLoader v1.31.0 - Live Inspector & Monitor");
+    SetConsoleTitleA("OpenMW_NativeLoader v1.32.0 - Live Inspector & Monitor");
     HANDLE hOut = GetStdHandle(STD_OUTPUT_HANDLE);
     CONSOLE_CURSOR_INFO ci{ 1, FALSE }; SetConsoleCursorInfo(hOut, &ci);
     system("cls");
@@ -138,6 +138,7 @@ int main() {
             else if (ch == 'r' || ch == 'R') SendExtCmd(seq, "RELOAD_DLLS");
             else if (ch == 'f' || ch == 'F') SendExtCmd(seq, "FLASH");
             else if (ch == 'o' || ch == 'O') SendExtCmd(seq, "OVERLAY_TOGGLE");
+            else if (ch == 'e' || ch == 'E') SendExtCmd(seq, "PLGCMD|custom_ping|monitor_test");
             else if (ch == 's' || ch == 'S') { kvFilter = PromptInput(hOut, "Filter PluginState KV (blank = all): "); system("cls"); prevFrame[0] = 0; }
             else if (ch == 'x' || ch == 'X') { kvFilter.clear(); system("cls"); prevFrame[0] = 0; }
             else if (ch == 'p' || ch == 'P') {
@@ -196,11 +197,11 @@ int main() {
 
         char frame[16384]{};
         snprintf(frame, sizeof(frame),
-            "=== OpenMW_NativeLoader v1.31.0 Inspector [%s] ===\n"
+            "=== OpenMW_NativeLoader v1.32.0 Inspector [%s] ===\n"
             "Views: [1] Overview  [2] PluginState KV  [3] Plugins & CmdBus  [4] Event Ring  (Active: [%d])\n"
             "========================================================================\n%s"
             "========================================================================\n"
-            "Actions: [B] Beep  [R] Reload  [F] Flash  [O] Overlay  [P] Send PLGCMD\n"
+            "Actions: [B] Beep  [R] Reload  [F] Flash  [O] Overlay  [E] Ping  [P] PLGCMD\n"
             "Table:   [S] Filter KV   [X] Clear Filter   [C] Redraw   [Q] Quit\n",
             alive ? "CONNECTED" : "WAITING FOR OPENMW.EXE", viewMode, body.c_str());
         if (strcmp(frame, prevFrame) != 0) {

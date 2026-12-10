@@ -1,4 +1,7 @@
-﻿## v1.31.0
+﻿## v1.32.0
+- **SDK v5 Example Binary & Monitor Quick-Ping ([E]):** Compiled `examples\CustomPluginTemplate.dll` in `build.ps1` for release packages and added [E] Ping (PLGCMD|custom_ping|monitor_test) to `OpenMW_NativeMonitor.exe` for one-key round-trip SDK v5 verification.
+
+## v1.31.0
 - **Dual-Slot & Progress-Bar Overlay Widgets (OpenMW_Overlay.dll):** Added `widgetKey2` / `widgetLabel2` plus optional numeric `widgetMax` / `widgetMax2` progress-bar rendering in `overlay_config.ini` (500 ms hot-reloaded) bound directly to `Local\OpenMW_PluginState`.
 
 ## v1.30.0

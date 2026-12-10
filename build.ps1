@@ -1,4 +1,4 @@
-param([switch]$Deploy, [switch]$Clean, [switch]$Package, [string]$BumpVersion)
+﻿param([switch]$Deploy, [switch]$Clean, [switch]$Package, [string]$BumpVersion)
 if ($BumpVersion -match '^\d+\.\d+\.\d+$') {
     $c = $BumpVersion.Replace('.', ',')
     (Get-Content src\version_info.rc -Raw) -replace '\d+,\d+,\d+,0', "$c,0" -replace '\d+\.\d+\.\d+\.0', "$BumpVersion.0" | Set-Content src\version_info.rc -NoNewline
@@ -18,6 +18,9 @@ $flags = @("-O2", "-shared", "-std=c++20", "-Wall", "-Wextra", "-Werror", "-Isrc
 & x86_64-w64-mingw32-g++ -O2 -std=c++20 -Wall -Wextra -Werror -Isrc -static-libgcc -static-libstdc++ src\OpenMW_NativeMonitor.cpp @res -o dist\OpenMW_NativeMonitor.exe; if ($LASTEXITCODE -ne 0) { exit 1 }
 if (Test-Path "examples\OpenMW_NativeExt.cpp") {
     & x86_64-w64-mingw32-g++ @flags examples\OpenMW_NativeExt.cpp third_party\minhook\src\*.c third_party\minhook\src\hde\*.c -Ithird_party\minhook\include -o dist\examples\OpenMW_NativeExt.dll; if ($LASTEXITCODE -ne 0) { exit 1 }
+}
+if (Test-Path "examples\CustomPluginTemplate.cpp") {
+    & x86_64-w64-mingw32-g++ @flags examples\CustomPluginTemplate.cpp -o dist\examples\CustomPluginTemplate.dll; if ($LASTEXITCODE -ne 0) { exit 1 }
 }
 Get-ChildItem dist -Recurse -Include *.dll,*.exe | ForEach-Object { $h=(Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(); "$h  $($_.Name) ($($_.Length) B)" } | Tee-Object -FilePath dist\SHA256SUMS.txt
 if ($Package) {
