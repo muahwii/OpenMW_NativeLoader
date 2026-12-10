@@ -1,3 +1,6 @@
+## v2.6.0
+- **Alt-Tab Auto-FPS Power Saver, Low-Health Heartbeat Haptics & 2.0 Launch README:** Added automatic 30 FPS focus-loss power saving in `player.lua` (restoring configured FPS cap on focus regain), subtle XInput heartbeat pulses below 25% health, and a clean Reddit-ready `README.md`.
+
 ## v2.5.0
 - **x64 Vectored Exception Handler (VEH) Crash-Guard & Live PE/RVA Memory Lab (`OpenMW_MemoryLab.dll` ? SDK v13, 56 Lua Symbols):** Added `AddVectoredExceptionHandler` in `version.cpp` capturing faulting module, RVA, CPU registers, and 16-frame stack backtraces to `OpenMW_CrashGuard.log`, added `OpenMW_MemoryLab.dll` for live 64-bit PE header parsing (`peEntryRva`, `peSections`) and RVA machine-code byte inspection (`MEM_PEEK` / `peekMemoryRva` / `getPeInfo`), and resolved `-Werror` formatting warnings in `OpenMW_PhysicsEngine.cpp`.
 

@@ -241,6 +241,8 @@ local types = require('openmw.types')
 local lastCell = ""
 local hitstopTimer = 0
 local savedFpsCap = 0
+local altTabSavedFps = nil
+local hbTimer = 0
 return { interfaceName="OpenMWNative", interface=api,
     eventHandlers = {
         OpenMWNative_PluginEvent = function(data)
@@ -301,12 +303,33 @@ return { interfaceName="OpenMWNative", interface=api,
     end,
     onUpdate=function(dt)
         api.beginProfile("OpenMW_NativeBridge.onUpdate")
+        local step = dt or 0.016
+        local wm = api.getWindowMetrics()
+        if wm.width > 0 and not wm.focused then
+            if altTabSavedFps == nil then
+                altTabSavedFps = api.getRenderMetrics().targetFps
+                api.setTargetFps(30)
+            end
+        elseif altTabSavedFps ~= nil then
+            api.setTargetFps(altTabSavedFps)
+            altTabSavedFps = nil
+        end
         if hitstopTimer > 0 then
-            hitstopTimer = hitstopTimer - (dt or 0.016)
+            hitstopTimer = hitstopTimer - step
             if hitstopTimer <= 0 then
                 hitstopTimer = 0
                 api.setTargetFps(savedFpsCap)
             end
+        end
+        local hpStat = types.Actor.stats.dynamic.health(selfObj)
+        if hpStat and hpStat.base > 0 and hpStat.current > 0 and (hpStat.current / hpStat.base) < 0.25 then
+            hbTimer = hbTimer + step
+            if hbTimer >= 1.4 then
+                hbTimer = 0
+                api.rumble(0.28, 0.28, 65)
+            end
+        else
+            hbTimer = 0
         end
         local c = selfObj.cell
         local cname = c and (c.name ~= "" and c.name or c.region) or ""

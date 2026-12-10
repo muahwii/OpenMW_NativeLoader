@@ -1,27 +1,34 @@
-# OpenMW_NativeLoader (v2.5.0)
+# OpenMW_NativeLoader (v2.6.0)
 
-Native Windows x64 plugin loader (`version.dll` proxy), two-way OpenMW-Lua <-> C++20 bridge (`SDK v13`), transparent GDI+ overlay HUD, and live console inspector (`OpenMW_NativeMonitor.exe`) for **OpenMW 0.49, 0.50, and 0.51+**.
+**SKSE-style native C++20 plugin loader (`version.dll` proxy), two-way OpenMW-Lua bridge (`SDK v13`), and transparent performance/gameplay HUD for OpenMW 0.49, 0.50, and 0.51+ on Windows x64.**
 
-## Core Architecture
-- **`version.dll` (Proxy Loader & SDK v13 Host):** Loads native C++20 `.dll` plugins from `OpenMW_Plugins\` with shadow-copy hot-reload (`reload.flag`) and exports `25` C++ SDK functions (`openmw_native_api.h`).
-- **`OpenMW_LuaBridge.dll` + `lua_mod\OpenMW_NativeBridge` (`47` Lua Methods):** Shared-memory IPC + reactive `I.OpenMWNative.onEvent` router linking C++ plugins, `GLOBAL`/`PLAYER` scripts, and the HUD.
-- **`OpenMW_MemoryLab.dll` & x64 VEH Crash-Guard:** Live PE section mapper, RVA hex byte prober (`MEM_PEEK`), and Vectored Exception Handler (`OpenMW_CrashGuard.log`) with 16-frame stack backtraces.
-- **`OpenMW_PhysicsEngine.dll` (120 Hz Native C++20 Physics & Spatial Radar Engine):** Multi-threaded rigid-body ballistic solver, spatial radar telemetry (`physRadar`), and native `physics_impact` event emitter.
-- **`OpenMW_Overlay.dll` (Transparent GDI+ HUD):** Real-time FPS sparkline, frame-time telemetry CSV recorder (`F11`), dual plugin progress bars, event toasts, and customizable hex hotkeys (`overlay_config.ini`).
-- **`OpenMW_NativeMonitor.exe` (5-View Live Console Inspector):** Real-time memory map inspector, live `PLGCMD` dispatcher, event ring viewer, and on-disk `.ini` editor.
+No recompiling `openmw.exe` required?drop in `version.dll`, enable the bridge mod, and get native plugins, controller haptics, Alt-Tab FPS power saving, and a live frame-time overlay out of the box.
 
-## In-Game Gameplay & Overlay Hotkeys
-- **`F5`**: Cycle Native Quick-Actions (1: List Loaded DLLs, 2: Ping C++ Plugin, 3: Start Telemetry Recording, 4: Hot-Reload C++ Plugins).
-- **`F6`**: Display persistent RPG Career Stats (`Kills`, `Best Hit DMG`, `Cells Visited`, `Sessions`) on the HUD banner and message box.
-- **`F7`**: Toggle overlay visibility.
-- **`F8`**: Cycle through 5 overlay accent themes.
-- **`F9`**: Snap HUD across 4 screen corners.
-- **`F10`**: Toggle compact Mini-HUD mode.
-- **`F11`**: Toggle 250 ms CSV frame-time telemetry recording (`OpenMW_Plugins\overlay_telemetry.csv`).
-- **Tactile Gameplay Loop:** Automatic 45 ms native hitstop + scaled XInput rumble on heavy strikes (`>= 15` DMG), persistent `CustomPluginTemplate.ini` records (`bestHit`, `killCount`, `totalDamage`, `cellsVisited`), and celebratory milestone banners.
+## What You Get Out of the Box
+- **Transparent Performance & Telemetry HUD (`OpenMW_Overlay.dll`):** Live FPS counter, 60-sample frame-time sparkline, mouse flick meter, and one-key CSV frame-time recording (`F11` -> `OpenMW_Plugins\overlay_telemetry.csv`).
+- **Tactile Gameplay Feel (`OpenMW_NativeBridge`):**
+  - **Combat Impact & Haptics:** XInput controller rumble + 45 ms native impact hitstop on heavy strikes (`>= 15` DMG).
+  - **Low-Health Heartbeat Pulse:** Subtle controller double-pulse when health drops below 25%.
+  - **Alt-Tab GPU Power Saver:** Automatically caps FPS to `30` when OpenMW loses window focus and restores your full FPS cap when you tab back in.
+  - **Persistent Career Stats & Milestones:** Tracks kills, personal-best hit damage, cells visited, and unlocks across sessions (`F6` to view anytime).
+- **Native C++20 Plugin Ecosystem (`SDK v13` ? 25 C++ symbols, 56 Lua methods):**
+  - Includes `OpenMW_PhysicsEngine.dll` (120 Hz native ballistic/spatial solver), `OpenMW_MemoryLab.dll` (live PE/RVA hex prober), `version.dll` x64 VEH Crash-Guard (`OpenMW_CrashGuard.log`), and `OpenMW_NativeMonitor.exe` (live console inspector).
+  - Full static auditing & live zero-copy shared-memory link in **[ChitScript](https://github.com)**.
 
-## Quick Install
-1. Download `OpenMW_NativeLoader-win64.zip` from [GitHub Releases](https://github.com/muahwii/OpenMW_NativeLoader/releases/latest) (or build via `.\build.ps1 -Deploy`).
-2. Place `version.dll` next to `openmw.exe` and copy `OpenMW_Plugins\` into your OpenMW folder.
-3. Enable `lua_mod\OpenMW_NativeBridge` in Mod Organizer 2.
-4. See [API_REFERENCE.md](API_REFERENCE.md) to write Lua or C++ plugins.
+## In-Game Hotkeys
+
+| Key | Action |
+| :--- | :--- |
+| **`F5`** | Cycle Native Quick-Actions (List Loaded DLLs, Ping C++ Plugin, Start Telemetry Recording, Hot-Reload DLLs) |
+| **`F6`** | Show Persistent Career Stats Banner (`Kills`, `Best Hit DMG`, `Cells Visited`, `Sessions`) |
+| **`F7`** | Toggle Overlay HUD Visibility |
+| **`F8`** | Cycle 5 Overlay Accent Themes |
+| **`F9`** | Snap Overlay Across 4 Screen Corners |
+| **`F10`** | Toggle Compact Mini-HUD Mode |
+| **`F11`** | Start / Stop 250 ms CSV Frame-Time Telemetry Recording |
+
+## 30-Second Quick Install
+1. Download **`OpenMW_NativeLoader-win64.zip`** from [GitHub Releases](https://github.com).
+2. Extract **`version.dll`** and the **`OpenMW_Plugins\`** folder directly into your OpenMW installation folder (next to `openmw.exe`).
+3. Copy **`lua_mod\OpenMW_NativeBridge`** into your mods folder and enable **`OpenMW_NativeBridge`** in Mod Organizer 2 (or `openmw.cfg`).
+4. Launch OpenMW?see [API_REFERENCE.md](API_REFERENCE.md) if you want to write your own C++20 or OpenMW-Lua plugins.
