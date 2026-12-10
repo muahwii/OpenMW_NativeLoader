@@ -59,7 +59,7 @@ if ($Deploy) {
         if (Test-Path $root) {
             New-Item -ItemType Directory -Path "$root\OpenMW_Plugins" -Force | Out-Null
             Copy-Item dist\version.dll, dist\OpenMW_NativeMonitor.exe "$root\" -Force
-            Copy-Item dist\OpenMW_LuaBridge.dll, dist\OpenMW_Overlay.dll "$root\OpenMW_Plugins\" -Force
+            Copy-Item dist\OpenMW_LuaBridge.dll, dist\OpenMW_Overlay.dll, dist\examples\CustomPluginTemplate.dll "$root\OpenMW_Plugins\" -Force
             Write-Host "Deployed to $root"
         }
     }

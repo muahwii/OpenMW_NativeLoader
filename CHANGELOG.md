@@ -1,3 +1,6 @@
+## v1.46.0
+- **Active SDK v8 `CustomPluginTemplate.dll` Demo & Deployment:** Upgraded `examples/CustomPluginTemplate.cpp` to track persistent `sessionCount` and `pingCount` counters in `OpenMW_Plugins\CustomPluginTemplate.ini` via `IncrementPluginConfigInt`, publish live counters (`customPluginSessions`, `customPluginPings`) to `PluginState`, emit `pong#<count>:<payload>` events, and deploy `CustomPluginTemplate.dll` into `OpenMW_Plugins\`.
+
 ## v1.45.0
 - **SDK v8 Atomic Integer Config Counter (`IncrementPluginConfigInt` / `incrementPluginConfigInt`):** Upgraded `OPENMW_NATIVE_API_VERSION` to `8` (`25` C++ symbols, `42` Lua symbols) with `IncrementPluginConfigInt(pluginName, key, delta, defaultVal)` in C++ and `I.OpenMWNative.incrementPluginConfigInt(pluginName, key, delta, defaultInt)` in Lua.
 
