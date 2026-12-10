@@ -1,4 +1,4 @@
-# OpenMW_NativeLoader API Reference (v2.2.0)
+# OpenMW_NativeLoader API Reference (v2.3.0)
 
 Build native Windows x64 C++20 plugins and two-way OpenMW-Lua integrations without modifying or recompiling `openmw.exe`.
 
@@ -158,30 +158,31 @@ Get-Content .\SHA256SUMS.txt
 - `widgetKey` / `widgetLabel` / `widgetMax`: Binds slot 1 on the HUD to a `Local\OpenMW_PluginState` key (renders a live progress bar when `widgetMax > 0`).
 - `widgetKey2` / `widgetLabel2` / `widgetMax2`: Binds slot 2 on the HUD to a second `Local\OpenMW_PluginState` key (500 ms mtime hot-reloaded).
 
-## SDK v6 Persistent Plugin Config & Overlay Toast (v2.2.0)
+## SDK v6 Persistent Plugin Config & Overlay Toast (v2.3.0)
 - **GetPluginConfig(pluginName, key, defaultVal, outBuf, bufSize)**: Reads key=value from OpenMW_Plugins\<pluginName>.ini into outBuf (falling back to defaultVal).
 - **SetPluginConfig(pluginName, key, value)**: Atomically updates or appends key=value in OpenMW_Plugins\<pluginName>.ini.
 - **Overlay Event Ring Toast (showEventToast=1)**: OpenMW_Overlay.dll monitors Local\OpenMW_PluginEvent and displays new [channel] payload events on the HUD for 3 seconds.
 
-## Lua SDK v6 Plugin Config Helpers (v2.2.0)
+## Lua SDK v6 Plugin Config Helpers (v2.3.0)
 - **I.OpenMWNative.getPluginConfig(pluginName, key, defaultVal)**: Reads key from OpenMW_Plugins\<pluginName>.ini via shared state cache (triggering an async PLGCFG_GET load on first access and returning defaultVal until populated).
 - **I.OpenMWNative.setPluginConfig(pluginName, key, value)**: Persists key=value into OpenMW_Plugins\<pluginName>.ini via PLGCFG_SET and updates cfg_<pluginName>_<key> immediately.
 
-## Native Hotkey-to-PLGCMD Bindings (v2.2.0)
+## Native Hotkey-to-PLGCMD Bindings (v2.3.0)
 - **I.OpenMWNative.bindKeyCommand(hexVk, channel, payload)**: Writes indKey=<hexVk> and indCmd=<channel>|<payload> into OpenMW_Plugins\overlay_config.ini so OpenMW_Overlay.dll dispatches PLGCMD directly on key press with zero Lua polling overhead.
 
-## Overlay CSV Telemetry Recorder (F11 / keyRecord) (v2.2.0)
+## Overlay CSV Telemetry Recorder (F11 / keyRecord) (v2.3.0)
 - **keyRecord=0x7A (VK_F11)**: Toggles live 250 ms CSV frame-time & telemetry recording ([REC|Toast:ON/OFF] HUD indicator) to OpenMW_Plugins\overlay_telemetry.csv (	imestamp_ms,fps,frame_ms,ram_mb,flick_px_s).
 
-## Lua Telemetry Recording Control (v2.2.0)
+## Lua Telemetry Recording Control (v2.3.0)
 - **I.OpenMWNative.startTelemetryRecording()**: Starts 250 ms CSV frame-time recording in OpenMW_Overlay.dll ([REC] HUD indicator).
 - **I.OpenMWNative.stopTelemetryRecording()**: Stops active CSV frame-time recording.
 - **I.OpenMWNative.clearTelemetryLog()**: Truncates OpenMW_Plugins\overlay_telemetry.csv back to a clean CSV header row.
 
-## SDK v7 Typed Config & Plugin Introspection (v2.2.0)
+## SDK v7 Typed Config & Plugin Introspection (v2.3.0)
 - **GetPluginConfigInt(pluginName, key, defaultVal) / SetPluginConfigInt(pluginName, key, value) / IncrementPluginConfigInt(pluginName, key, delta, defaultVal)**: Typed integer read, write, and atomic counter helpers over OpenMW_Plugins\<pluginName>.ini (SDK v8).
 - **GetLoadedPluginCount() / GetLoadedPluginName(index, outBuf, bufSize)**: Enumerate active shadow-loaded native .dll plugins at runtime.
 - **I.OpenMWNative.getPluginConfigInt(pluginName, key, defaultInt) / I.OpenMWNative.setPluginConfigInt(pluginName, key, intVal) / I.OpenMWNative.incrementPluginConfigInt(pluginName, key, delta, defaultInt)**: Lua SDK v8 typed integer config and counter helpers (42 Lua symbols).
 - **I.OpenMWNative.onEvent(channel, callback) / I.OpenMWNative.offEvent(channel, callback?)**: Reactive C++ -> Lua event router (`*` wildcard supported, 44 Lua symbols) dispatched automatically across `GLOBAL` and `PLAYER` scripts.
 - **I.OpenMWNative.getLoadedPlugins() / I.OpenMWNative.getCareerStats() / I.OpenMWNative.triggerHapticPulse(intensity, durationMs)**: SDK v9 runtime plugin introspection, persistent RPG combat/exploration stats query, and unified haptic feedback (`47` Lua symbols).
 - **I.OpenMWNative.beginProfile(tag) / I.OpenMWNative.endProfile(tag) / I.OpenMWNative.getHotspots()**: SDK v10 sub-microsecond QPC Lua script profiler (`50` Lua symbols) that publishes `hotspotTop` / `hotspotUs` to `Local\OpenMW_PluginState` and triggers `[HOTSPOT]` HUD alerts on `>= 2.5 ms` frame spikes.
+- **I.OpenMWNative.execLua(code)**: SDK v11 sandboxed runtime Lua evaluator & REPL (`51` Lua symbols) triggered directly from Lua or externally via `LUA_EXEC|<code>` over `Local\OpenMW_PluginCmd`, publishing `lastLuaEval` back to `Local\OpenMW_PluginState`.

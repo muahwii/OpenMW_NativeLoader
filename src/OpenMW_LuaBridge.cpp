@@ -142,6 +142,9 @@ static std::string ReadMem(uintptr_t rva, size_t n) {
 static void Exec(const std::string& c) {
     if (c.rfind("CLIP|", 0) == 0) { SetClip(c.substr(5)); WriteState(); }
     else if (c == "SYNC") { DiscoverPaths(); WriteState(); }
+    else if (c.rfind("EVAL_RES|", 0) == 0 && g_api && g_api->SetSharedState) {
+        g_api->SetSharedState("lastLuaEval", c.substr(9).c_str());
+    }
     else if (c.rfind("PROF|", 0) == 0 && g_api && g_api->SetSharedState) {
         size_t bar = c.find('|', 5);
         if (bar != std::string::npos) {

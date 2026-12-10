@@ -44,7 +44,33 @@ local api = {
             if fn == nil or list[i] == fn then table.remove(list, i) end
         end
     end,
-    version = 10,
+    version = 11,
+    execLua = function(code)
+        local src = tostring(code or "")
+        if src == "" then return "ERR: empty code" end
+        local loader = loadstring or load
+        if not loader then return "ERR: dynamic load unavailable" end
+        local okI, ifaces = pcall(require, 'openmw.interfaces')
+        local env = {
+            I = okI and ifaces or {}, api = api, math = math, string = string, table = table,
+            tostring = tostring, tonumber = tonumber, pairs = pairs, ipairs = ipairs, type = type, pcall = pcall
+        }
+        local okU, uim = pcall(require, 'openmw.ui'); if okU then env.ui = uim end
+        local okS, slf = pcall(require, 'openmw.self'); if okS then env.self = slf end
+        local okT, typ = pcall(require, 'openmw.types'); if okT then env.types = typ end
+        local fn, err = loader(src, "=LiveREPL", "t", env)
+        if not fn then
+            local msg = "ERR: " .. tostring(err):gsub("[
+]+", " ")
+            cmd("EVAL_RES|" .. msg); return msg
+        end
+        if setfenv then pcall(setfenv, fn, env) end
+        local ok, r1, r2 = pcall(fn)
+        local out = ok and ("OK: " .. tostring(r1 ~= nil and r1 or "nil") .. (r2 ~= nil and (", " .. tostring(r2)) or "")) or ("ERR: " .. tostring(r1):gsub("[
+]+", " "))
+        cmd("EVAL_RES|" .. out:sub(1, 300))
+        return out
+    end,
     beginProfile = function(tag)
         local k = tostring(tag or "default")
         api._profStart = api._profStart or {}

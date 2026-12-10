@@ -1,3 +1,6 @@
+## v2.3.0
+- **SDK v11 (`OPENMW_NATIVE_API_VERSION 11`, 25 C++ symbols, 51 Lua symbols) ? Live Runtime Lua Hot-Patching & REPL:** Added `I.OpenMWNative.execLua(code)` with sandboxed `PLAYER`/`GLOBAL` environment access (`I`, `api`, `ui`, `self`, `types`), wired `LUA_EXEC|<code>` shared-memory command routing through `CustomPluginTemplate.dll` -> `OpenMW_LuaBridge.dll`, and published live evaluation results (`lastLuaEval`) back to `Local\OpenMW_PluginState`.
+
 ## v2.2.0
 - **SDK v10 (`OPENMW_NATIVE_API_VERSION 10`, 25 C++ symbols, 50 Lua symbols) & Zero-Copy Lua Profiler:** Added `I.OpenMWNative.beginProfile(tag)`, `endProfile(tag)`, and `getHotspots()` in `player.lua` and `global.lua`, added `PROF|<tag>|<micros>` handling in `OpenMW_LuaBridge.cpp` to publish `hotspotTop` / `hotspotUs` to `Local\OpenMW_PluginState` for external live inspection (ChitScript / NativeMonitor), and added automatic `[HOTSPOT]` HUD alerts on `>= 2.5 ms` frame spikes.
 

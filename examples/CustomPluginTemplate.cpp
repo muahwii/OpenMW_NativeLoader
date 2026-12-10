@@ -93,6 +93,7 @@ extern "C" __declspec(dllexport) bool OpenMWPlugin_Init(const OpenMWPluginAPI* a
         g_api->SetSharedState("customPluginHits", hBuf); g_api->SetSharedState("customPluginKills", kBuf); g_api->SetSharedState("customPluginBestHit", bBuf);
     }
     if (g_api->RegisterCommandListener) {
+        g_api->RegisterCommandListener("LUA_EXEC", [](const char*, const char* pay) { if (g_api && g_api->EmitLuaEvent && pay) g_api->EmitLuaEvent("lua_eval", pay); });
         g_api->RegisterCommandListener("custom_ping", &OnCustomPing);
         g_api->RegisterCommandListener("cell_changed", &OnCellChanged);
         g_api->RegisterCommandListener("combat_hit", &OnCombatHit);
@@ -103,6 +104,7 @@ extern "C" __declspec(dllexport) bool OpenMWPlugin_Init(const OpenMWPluginAPI* a
 
 extern "C" __declspec(dllexport) void OpenMWPlugin_Shutdown() {
     if (g_api && g_api->UnregisterCommandListener) {
+        g_api->UnregisterCommandListener("LUA_EXEC");
         g_api->UnregisterCommandListener("custom_ping");
         g_api->UnregisterCommandListener("cell_changed");
         g_api->UnregisterCommandListener("combat_hit");
