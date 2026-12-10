@@ -3,6 +3,7 @@ if ($BumpVersion -match '^\d+\.\d+\.\d+$') {
     $c = $BumpVersion.Replace('.', ',')
     (Get-Content src\version_info.rc -Raw) -replace '\d+,\d+,\d+,0', "$c,0" -replace '\d+\.\d+\.\d+\.0', "$BumpVersion.0" | Set-Content src\version_info.rc -NoNewline
     (Get-Content src\OpenMW_Overlay.cpp -Raw) -replace 'v\d+\.\d+\.\d+', "v$BumpVersion" | Set-Content src\OpenMW_Overlay.cpp -NoNewline
+    (Get-Content src\OpenMW_NativeMonitor.cpp -Raw) -replace 'v\d+\.\d+\.\d+', "v$BumpVersion" | Set-Content src\OpenMW_NativeMonitor.cpp -NoNewline
     (Get-Content README.md -Raw) -replace 'v\d+\.\d+\.\d+', "v$BumpVersion" | Set-Content README.md -NoNewline
     (Get-Content API_REFERENCE.md -Raw) -replace 'v\d+\.\d+\.\d+', "v$BumpVersion" | Set-Content API_REFERENCE.md -NoNewline
     Write-Host "Bumped version to v$BumpVersion"
@@ -14,10 +15,11 @@ $flags = @("-O2", "-shared", "-std=c++20", "-Wall", "-Wextra", "-Werror", "-Isrc
 & x86_64-w64-mingw32-g++ @flags src\version.cpp src\version.def @res -o dist\version.dll; if ($LASTEXITCODE -ne 0) { exit 1 }
 & x86_64-w64-mingw32-g++ @flags src\OpenMW_LuaBridge.cpp @res -o dist\OpenMW_LuaBridge.dll -lxinput -lwinmm; if ($LASTEXITCODE -ne 0) { exit 1 }
 & x86_64-w64-mingw32-g++ @flags src\OpenMW_Overlay.cpp @res -o dist\OpenMW_Overlay.dll -lgdi32 -luser32 -ldwmapi; if ($LASTEXITCODE -ne 0) { exit 1 }
+& x86_64-w64-mingw32-g++ -O2 -std=c++20 -Wall -Wextra -Werror -Isrc -static-libgcc -static-libstdc++ src\OpenMW_NativeMonitor.cpp @res -o dist\OpenMW_NativeMonitor.exe; if ($LASTEXITCODE -ne 0) { exit 1 }
 if (Test-Path "examples\OpenMW_NativeExt.cpp") {
     & x86_64-w64-mingw32-g++ @flags examples\OpenMW_NativeExt.cpp third_party\minhook\src\*.c third_party\minhook\src\hde\*.c -Ithird_party\minhook\include -o dist\examples\OpenMW_NativeExt.dll; if ($LASTEXITCODE -ne 0) { exit 1 }
 }
-Get-ChildItem dist -Recurse -Filter *.dll | ForEach-Object { $h=(Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(); "$h  $($_.Name) ($($_.Length) B)" } | Tee-Object -FilePath dist\SHA256SUMS.txt
+Get-ChildItem dist -Recurse -Include *.dll,*.exe | ForEach-Object { $h=(Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(); "$h  $($_.Name) ($($_.Length) B)" } | Tee-Object -FilePath dist\SHA256SUMS.txt
 if ($Package) {
     $ver = if ((Get-Content README.md -Raw) -match 'v(\d+\.\d+\.\d+)') { $Matches[1] } else { "" }
     $apiDoc = Get-Content API_REFERENCE.md -Raw
@@ -32,7 +34,7 @@ if ($Package) {
     Write-Host "Verified docs & changelog for v$ver ($($cppSyms.Count) C++ symbols, $($luaSyms.Count) Lua symbols)"
     if (Test-Path dist\pkg) { Remove-Item dist\pkg -Recurse -Force }
     New-Item -ItemType Directory -Path dist\pkg\OpenMW_Plugins, dist\pkg\sdk, dist\pkg\examples -Force | Out-Null
-    Copy-Item dist\version.dll, dist\SHA256SUMS.txt, README.md, API_REFERENCE.md, CHANGELOG.md, LICENSE dist\pkg\
+    Copy-Item dist\version.dll, dist\OpenMW_NativeMonitor.exe, dist\SHA256SUMS.txt, README.md, API_REFERENCE.md, CHANGELOG.md, LICENSE dist\pkg\
     Copy-Item src\openmw_native_api.h dist\pkg\sdk\
     Copy-Item dist\OpenMW_LuaBridge.dll, dist\OpenMW_Overlay.dll dist\pkg\OpenMW_Plugins\
     Copy-Item lua_mod dist\pkg\ -Recurse
@@ -45,7 +47,7 @@ if ($Deploy) {
     foreach ($root in @("C:\OpenMW 0.51.0", "C:\Morrowind Remastered\mods\OpenMW\OpenMW")) {
         if (Test-Path $root) {
             New-Item -ItemType Directory -Path "$root\OpenMW_Plugins" -Force | Out-Null
-            Copy-Item dist\version.dll "$root\version.dll" -Force
+            Copy-Item dist\version.dll, dist\OpenMW_NativeMonitor.exe "$root\" -Force
             Copy-Item dist\OpenMW_LuaBridge.dll, dist\OpenMW_Overlay.dll "$root\OpenMW_Plugins\" -Force
             Write-Host "Deployed to $root"
         }

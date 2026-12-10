@@ -1,3 +1,6 @@
+## v1.24.0 - 2026-12-10
+- Upgraded OpenMW_NativeMonitor.exe to v1.24.0 to monitor Local\OpenMW_PluginState and Local\OpenMW_PluginCmd live traffic alongside Local\OpenMW_NativeBridge, added [C] clear and [Q] quit hotkeys, and integrated OpenMW_NativeMonitor.exe into build.ps1 compilation, SHA256SUMS.txt, release packaging, and local deployment.
+
 ## v1.23.0 - 2026-12-10
 - Added automatic overlay_config.ini mtime hot-reloading (polled every 500 ms with write-back loop suppression) in OpenMW_Overlay.dll so manual edits to hotkeys, theme, corner, or mini mode apply live in-game without restarting OpenMW.
 
