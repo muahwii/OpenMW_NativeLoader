@@ -1,3 +1,6 @@
+## v1.48.0
+- **Unified Reactive Event Router (`I.OpenMWNative.onEvent` / `offEvent`):** Added declarative channel subscriptions (`onEvent(channel, fn)` and `offEvent(channel, fn?)` with `*` wildcard support, `44` Lua symbols) in `player.lua` and `global.lua`, automatic `GLOBAL` -> `PLAYER` forwarding of C++ `EmitLuaEvent` packets, and refactored `OpenMW_NativeBridge` to use `I.OpenMWNative.onEvent("custom_pong", ...)` as the primary reactive handshake.
+
 ## v1.47.0
 - **Unified Cross-Plugin Loop (`CustomPluginTemplate.dll` ? `OpenMW_NativeBridge` ? `OpenMW_Overlay.dll`):** `player.lua` now automatically dispatches `custom_ping` on `onInit` when `CustomPluginTemplate.dll` is active, listens for `custom_pong` via `OpenMWNative_PluginEvent` to increment `linkedHandshakes` in `OpenMW_NativeBridge.ini` and display a confirmation HUD banner, and `OpenMW_Overlay.dll` auto-binds its primary widget bar to `Plugin Pings` (`customPluginPings`) when `widgetKey` is unset.
 

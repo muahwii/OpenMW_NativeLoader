@@ -17,7 +17,31 @@ local KEY_MAP = {
     F1=4096, F2=8192, F3=16384, F4=32768, F5=65536, F6=131072, F7=262144, F8=524288, F10=1048576, F12=2097152
 }
 local lastEvtSeq = 0
+local listeners = {}
+local function dispatchEvt(ch, pay)
+    for _, key in ipairs({ ch, "*" }) do
+        local list = listeners[key]
+        if list then
+            for i = 1, #list do
+                pcall(list[i], pay, ch)
+            end
+        end
+    end
+end
 local api = {
+    onEvent = function(ch, fn)
+        if type(ch) == "string" and ch ~= "" and type(fn) == "function" then
+            listeners[ch] = listeners[ch] or {}
+            listeners[ch][#listeners[ch] + 1] = fn
+        end
+    end,
+    offEvent = function(ch, fn)
+        local list = listeners[ch]
+        if not list then return end
+        for i = #list, 1, -1 do
+            if fn == nil or list[i] == fn then table.remove(list, i) end
+        end
+    end,
     version = 8,
     getPluginConfigInt = function(plg, key, defInt)
         return math.floor(tonumber(api.getPluginConfig(plg, key, tostring(math.floor(tonumber(defInt) or 0)))) or math.floor(tonumber(defInt) or 0))
@@ -110,15 +134,18 @@ local input = require('openmw.input')
 return { interfaceName="OpenMWNative", interface=api,
     eventHandlers = {
         OpenMWNative_PluginEvent = function(data)
-            if type(data) == "table" and data.channel == "custom_pong" then
-                local cnt = api.incrementPluginConfigInt("OpenMW_NativeBridge", "linkedHandshakes", 1, 0)
-                api.setOverlayBanner("Plugins Linked (#" .. tostring(cnt) .. "): " .. tostring(data.payload or "ok"), 2500)
+            if type(data) == "table" and data.channel then
+                dispatchEvt(data.channel, data.payload)
             end
         end
     },
     engineHandlers={
     onInit=function()
         cmd("SYNC")
+        api.onEvent("custom_pong", function(pay)
+            local cnt = api.incrementPluginConfigInt("OpenMW_NativeBridge", "linkedHandshakes", 1, 0)
+            api.setOverlayBanner("Plugins Linked (#" .. tostring(cnt) .. "): " .. tostring(pay or "ok"), 2500)
+        end)
         if api.getPluginValue("customPluginActive") == "1" then
             api.sendPluginCommand("custom_ping", "bridge_init")
         end

@@ -17,8 +17,33 @@ local KEY_MAP = {
     F1=4096, F2=8192, F3=16384, F4=32768, F5=65536, F6=131072, F7=262144, F8=524288, F10=1048576, F12=2097152
 }
 local core = require('openmw.core')
+local world = require('openmw.world')
 local lastEvtSeq = 0
+local listeners = {}
+local function dispatchEvt(ch, pay)
+    for _, key in ipairs({ ch, "*" }) do
+        local list = listeners[key]
+        if list then
+            for i = 1, #list do
+                pcall(list[i], pay, ch)
+            end
+        end
+    end
+end
 local api = {
+    onEvent = function(ch, fn)
+        if type(ch) == "string" and ch ~= "" and type(fn) == "function" then
+            listeners[ch] = listeners[ch] or {}
+            listeners[ch][#listeners[ch] + 1] = fn
+        end
+    end,
+    offEvent = function(ch, fn)
+        local list = listeners[ch]
+        if not list then return end
+        for i = #list, 1, -1 do
+            if fn == nil or list[i] == fn then table.remove(list, i) end
+        end
+    end,
     version = 8,
     getPluginConfigInt = function(plg, key, defInt)
         return math.floor(tonumber(api.getPluginConfig(plg, key, tostring(math.floor(tonumber(defInt) or 0)))) or math.floor(tonumber(defInt) or 0))
@@ -113,7 +138,11 @@ return {
         onInit=function() cmd("SYNC") end,
         onUpdate=function()
             for _, ev in ipairs(api.pollPluginEvents()) do
+                dispatchEvt(ev.channel, ev.payload)
                 core.sendGlobalEvent("OpenMWNative_PluginEvent", ev)
+                for _, p in ipairs(world.players) do
+                    p:sendEvent("OpenMWNative_PluginEvent", ev)
+                end
             end
         end
     },
