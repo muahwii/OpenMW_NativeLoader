@@ -4,3 +4,6 @@
 
 ## v1.8.1 - 2026-12-10
 - Vendored MinHook C sources cleanly, updated uild.ps1 to compile OpenMW_Overlay.dll, and updated README.md for 1.8.1.
+
+## v1.9.0 - 2026-12-10
+- Added 60-sample live FPS sparkline graph and 1.5s peak-hold flick velocity marker to OpenMW_Overlay.dll.
