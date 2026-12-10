@@ -39,6 +39,8 @@ static void ParseShared(char* baseOut, double& peakSpd, int& reloads, int& ramOu
         if (const char* s = strstr(p, "ovY=")) g_ovPosY = atoi(s + 4);
         if (const char* s = strstr(p, "ovColor=")) { static unsigned int lastRgb = 0x40B4FF; unsigned int rgb = 0; if (sscanf(s + 8, "%x", &rgb) == 1 && rgb != lastRgb) { lastRgb = rgb; g_accent = RGB((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF); } }
         if (const char* s = strstr(p, "ovToggle=")) { int t = atoi(s + 9); if (g_lastOvTog != -1 && t != g_lastOvTog) { g_visible.store(!g_visible.load()); SaveConfig(); } g_lastOvTog = t; }
+        if (const char* s = strstr(p, "ovRec=")) { static int lastRec = -1; int r = atoi(s + 6); if (lastRec != -1 && r != lastRec) g_recCsv.store(r != 0); lastRec = r; }
+        if (const char* s = strstr(p, "ovRecClear=")) { static unsigned int lastClr = 0; unsigned int cl = 0; if (sscanf(s + 11, "%u", &cl) == 1 && cl != lastClr) { lastClr = cl; char cp[MAX_PATH]{}; GetModuleFileNameA(nullptr, cp, MAX_PATH); if (char* sl = strrchr(cp, 92)) strcpy(sl + 1, "OpenMW_Plugins\\overlay_telemetry.csv"); if (FILE* f = fopen(cp, "wb")) { fprintf(f, "timestamp_ms,fps,frame_ms,ram_mb,flick_px_s\r\n"); fclose(f); } } }
         if (const char* s = strstr(p, "ovBanner=")) { const char* e = strpbrk(s + 9, "\r\n"); size_t n = e ? (size_t)(e - (s + 9)) : strlen(s + 9); if (n > 95) n = 95; memcpy(bannerOut, s + 9, n); bannerOut[n] = 0; }
         UnmapViewOfFile(p);
     }
@@ -112,7 +114,7 @@ static void RenderLayered(HWND hwnd, int x, int y, int W, int H, bool mini) {
         char mline[128]; snprintf(mline, sizeof(mline), "FPS:%4.0f | %4.0fpx/s | %dMB [F10]", fps, spd, ram);
         SetTextColor(mem, g_accent); TextOutA(mem, 8, 6, mline, (int)strlen(mline));
     } else {
-        SetTextColor(mem, g_accent); char hdr[96]{}; AppendTelemetrySample(now, fps, fms, ram, spd); snprintf(hdr, sizeof(hdr), "OpenMW_NativeLoader v1.42.0 [%sToast:%s]", g_recCsv.load() ? "REC|" : "", g_showToast ? "ON" : "OFF"); TextOutA(mem, 10, 8, hdr, (int)strlen(hdr));
+        SetTextColor(mem, g_accent); char hdr[96]{}; AppendTelemetrySample(now, fps, fms, ram, spd); snprintf(hdr, sizeof(hdr), "OpenMW_NativeLoader v1.43.0 [%sToast:%s]", g_recCsv.load() ? "REC|" : "", g_showToast ? "ON" : "OFF"); TextOutA(mem, 10, 8, hdr, (int)strlen(hdr));
         char line1[128], line2[128]; snprintf(line1, sizeof(line1), "FPS:%4.1f (%.1fms) | %dMB | Rel:%d", fps, fms, ram, rel); snprintf(line2, sizeof(line2), "Flick: %5.0f px/s (Peak %4.0f)", spd, holdSpd);
         SetTextColor(mem, RGB(230, 240, 250)); TextOutA(mem, 10, 28, line1, (int)strlen(line1)); TextOutA(mem, 10, 48, line2, (int)strlen(line2));
         const int bx = 250, bw = 134; int barW = (int)((spd > 4000.0 ? 4000.0 : spd) / 4000.0 * bw); int peakX = bx + (int)((holdSpd > 4000.0 ? 4000.0 : holdSpd) / 4000.0 * (bw - 2));

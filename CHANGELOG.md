@@ -1,4 +1,7 @@
-﻿## v1.42.0
+﻿## v1.43.0
+- **Lua Telemetry Recording Control (startTelemetryRecording / stopTelemetryRecording / clearTelemetryLog):** Added TEL_START, TEL_STOP, and TEL_CLEAR bridge commands (39 Lua symbols) so OpenMW Lua scripts can programmatically start, stop, and reset OpenMW_Plugins\overlay_telemetry.csv benchmarks.
+
+## v1.42.0
 - **Overlay CSV Telemetry Recorder (F11 / keyRecord=0x7A):** Added keyRecord hotkey support in OpenMW_Overlay.dll to toggle 250 ms CSV profiling (OpenMW_Plugins\overlay_telemetry.csv with 	imestamp_ms,fps,frame_ms,ram_mb,flick_px_s) and display a [REC] indicator in the HUD header.
 
 ## v1.41.0
