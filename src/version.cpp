@@ -276,6 +276,29 @@ static bool NativeSetPluginConfig(const char* pluginName, const char* key, const
     fclose(out);
     return true;
 }
+static int NativeGetPluginConfigInt(const char* pluginName, const char* key, int defaultVal) {
+    char buf[64]{};
+    if (!NativeGetPluginConfig(pluginName, key, "", buf, sizeof(buf)) || !buf[0]) return defaultVal;
+    char* endp = nullptr;
+    long val = strtol(buf, &endp, 10);
+    return (endp != buf) ? (int)val : defaultVal;
+}
+static bool NativeSetPluginConfigInt(const char* pluginName, const char* key, int value) {
+    char buf[64]{};
+    snprintf(buf, sizeof(buf), "%d", value);
+    return NativeSetPluginConfig(pluginName, key, buf);
+}
+static size_t NativeGetLoadedPluginCount() {
+    return g_plugs.size();
+}
+static bool NativeGetLoadedPluginName(size_t index, char* outBuf, size_t bufSize) {
+    if (!outBuf || bufSize == 0) return false;
+    outBuf[0] = 0;
+    if (index >= g_plugs.size()) return false;
+    strncpy(outBuf, g_plugs[index].name.c_str(), bufSize - 1);
+    outBuf[bufSize - 1] = 0;
+    return true;
+}
 static DWORD WINAPI Loader(LPVOID) {
     char ex[MAX_PATH]; GetModuleFileNameA(nullptr, ex, MAX_PATH);
     std::string dir(ex); dir = dir.substr(0, dir.find_last_of("\\/"));
@@ -290,7 +313,7 @@ static DWORD WINAPI Loader(LPVOID) {
     for (HANDLE h = FindFirstFileA((sdir + "\\*.dll").c_str(), &fd); h != INVALID_HANDLE_VALUE;) {
         do { DeleteFileA((sdir + "\\" + fd.cFileName).c_str()); } while (FindNextFileA(h, &fd)); FindClose(h); break;
     }
-        OpenMWPluginAPI api{ OPENMW_NATIVE_API_VERSION, g_base, g_sz, &Log, &Scan, &NativeHook, &NativeUnhook, &NativeReadMemory, &NativeWriteMemory, &NativeSetSharedState, &NativeRegisterCmd, &NativeUnregisterCmd, &NativeEmitLuaEvent, &NativeGetPluginConfig, &NativeSetPluginConfig };
+        OpenMWPluginAPI api{ OPENMW_NATIVE_API_VERSION, g_base, g_sz, &Log, &Scan, &NativeHook, &NativeUnhook, &NativeReadMemory, &NativeWriteMemory, &NativeSetSharedState, &NativeRegisterCmd, &NativeUnregisterCmd, &NativeEmitLuaEvent, &NativeGetPluginConfig, &NativeSetPluginConfig, &NativeGetPluginConfigInt, &NativeSetPluginConfigInt, &NativeGetLoadedPluginCount, &NativeGetLoadedPluginName };
     for (HANDLE h = FindFirstFileA((pdir + "\\*.dll").c_str(), &fd); h != INVALID_HANDLE_VALUE;) {
         do {
             if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;

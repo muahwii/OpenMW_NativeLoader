@@ -1,4 +1,7 @@
-﻿## v1.43.0
+﻿## v1.44.0
+- **SDK v7 Typed Config & Runtime Plugin Introspection (GetPluginConfigInt, SetPluginConfigInt, GetLoadedPluginCount, GetLoadedPluginName):** Upgraded OPENMW_NATIVE_API_VERSION to 7 (24 C++ symbols, 41 Lua symbols) with typed integer INI helpers and sibling .dll plugin discovery.
+
+## v1.43.0
 - **Lua Telemetry Recording Control (startTelemetryRecording / stopTelemetryRecording / clearTelemetryLog):** Added TEL_START, TEL_STOP, and TEL_CLEAR bridge commands (39 Lua symbols) so OpenMW Lua scripts can programmatically start, stop, and reset OpenMW_Plugins\overlay_telemetry.csv benchmarks.
 
 ## v1.42.0

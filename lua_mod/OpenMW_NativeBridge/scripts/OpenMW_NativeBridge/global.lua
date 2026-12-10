@@ -19,7 +19,13 @@ local KEY_MAP = {
 local core = require('openmw.core')
 local lastEvtSeq = 0
 local api = {
-    version = 6,
+    version = 7,
+    getPluginConfigInt = function(plg, key, defInt)
+        return math.floor(tonumber(api.getPluginConfig(plg, key, tostring(math.floor(tonumber(defInt) or 0)))) or math.floor(tonumber(defInt) or 0))
+    end,
+    setPluginConfigInt = function(plg, key, intVal)
+        api.setPluginConfig(plg, key, tostring(math.floor(tonumber(intVal) or 0)))
+    end,
     startTelemetryRecording = function() cmd("TEL_START") end,
     stopTelemetryRecording = function() cmd("TEL_STOP") end,
     clearTelemetryLog = function() cmd("TEL_CLEAR") end,

@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <cstddef>
 
-#define OPENMW_NATIVE_API_VERSION 6
+#define OPENMW_NATIVE_API_VERSION 7
 
 typedef void (*OpenMWPluginCmdFn)(const char* channel, const char* payload);
 
@@ -23,6 +23,10 @@ struct OpenMWPluginAPI {
     void (*EmitLuaEvent)(const char* channel, const char* payload);
     bool (*GetPluginConfig)(const char* pluginName, const char* key, const char* defaultVal, char* outBuf, size_t bufSize);
     bool (*SetPluginConfig)(const char* pluginName, const char* key, const char* value);
+    int (*GetPluginConfigInt)(const char* pluginName, const char* key, int defaultVal);
+    bool (*SetPluginConfigInt)(const char* pluginName, const char* key, int value);
+    size_t (*GetLoadedPluginCount)();
+    bool (*GetLoadedPluginName)(size_t index, char* outBuf, size_t bufSize);
 };
 
 typedef bool (*OpenMWPluginInitFn)(const OpenMWPluginAPI* api);
