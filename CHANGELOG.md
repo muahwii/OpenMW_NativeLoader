@@ -22,3 +22,6 @@
 
 ## v1.9.6 - 2026-12-10
 - Restored reliable game != nullptr overlay visibility condition alongside GetAsyncKeyState F7/F8/F9 hotkeys and exact in-engine FPS telemetry.
+
+## v1.9.7 - 2026-12-10
+- Assigned GWLP_HWNDPARENT owner to OpenMW's main HWND so Windows DWM composites the overlay above borderless fullscreen DirectFlip swapchains.
