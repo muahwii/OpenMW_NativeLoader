@@ -1,4 +1,7 @@
-﻿## v1.30.0
+﻿## v1.31.0
+- **Dual-Slot & Progress-Bar Overlay Widgets (OpenMW_Overlay.dll):** Added `widgetKey2` / `widgetLabel2` plus optional numeric `widgetMax` / `widgetMax2` progress-bar rendering in `overlay_config.ini` (500 ms hot-reloaded) bound directly to `Local\OpenMW_PluginState`.
+
+## v1.30.0
 - **Automated ChitScript CI Audit:** Added a `ChitScript --cli lua_mod/OpenMW_NativeBridge --fail-on-warn` step to GitHub Actions `build.yml` so every commit and release validates Lua bridge compatibility automatically.
 
 ## v1.29.0

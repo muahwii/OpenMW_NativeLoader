@@ -14,11 +14,11 @@ static HANDLE g_th = nullptr; static HWND g_ovWnd = nullptr;
 static int g_lastOvTog = -1, g_ovPosX = 18, g_ovPosY = 18, g_fpsIdx = 0, g_vkTog = VK_F7, g_vkThm = VK_F8, g_vkCor = VK_F9, g_vkMin = VK_F10;
 static COLORREF g_accent = RGB(64, 180, 255); static double g_fpsHist[60]{};
 static const COLORREF kThemes[5] = { RGB(64,180,255), RGB(245,195,65), RGB(80,240,140), RGB(245,85,95), RGB(185,120,255) };
-static uint64_t g_cfgMtime = 0; static char g_widKey[64] = "customPluginLastReply", g_widLbl[48] = "Plugin";
+static uint64_t g_cfgMtime = 0; static char g_widKey[64] = "customPluginLastReply", g_widLbl[48] = "Plugin", g_widKey2[64] = "", g_widLbl2[48] = "Slot2"; static double g_widMax = 0.0, g_widMax2 = 0.0;
 static void GetCfgPath(char* out, size_t sz) { GetModuleFileNameA(nullptr, out, (DWORD)sz); if (char* sl = strrchr(out, 92)) strcpy(sl + 1, "OpenMW_Plugins\\overlay_config.ini"); }
 static uint64_t GetCfgMtime(const char* cfg) { WIN32_FILE_ATTRIBUTE_DATA fad{}; if (!GetFileAttributesExA(cfg, GetFileExInfoStandard, &fad)) return 0; ULARGE_INTEGER ft{}; ft.LowPart = fad.ftLastWriteTime.dwLowDateTime; ft.HighPart = fad.ftLastWriteTime.dwHighDateTime; return ft.QuadPart; }
-static void SaveConfig() { char cfg[MAX_PATH]{}; GetCfgPath(cfg, MAX_PATH); if (FILE* f = fopen(cfg, "wb")) { fprintf(f, "visible=%d\r\ntheme=%d\r\ncorner=%d\r\nmini=%d\r\nkeyToggle=0x%X\r\nkeyTheme=0x%X\r\nkeyCorner=0x%X\r\nkeyMini=0x%X\r\nwidgetKey=%s\r\nwidgetLabel=%s\r\n", g_visible.load()?1:0, g_themeIdx.load(), g_cornerIdx.load(), g_mini.load()?1:0, g_vkTog, g_vkThm, g_vkCor, g_vkMin, g_widKey, g_widLbl); fclose(f); g_cfgMtime = GetCfgMtime(cfg); } }
-static void LoadConfig() { char cfg[MAX_PATH]{}; GetCfgPath(cfg, MAX_PATH); if (FILE* f = fopen(cfg, "rb")) { char buf[512]{}; size_t n = fread(buf, 1, sizeof(buf)-1, f); buf[n]=0; fclose(f); g_cfgMtime = GetCfgMtime(cfg); int v=1,t=0,c=0,m=0; unsigned int kt=0,kth=0,kc=0,km=0; if(const char* s=strstr(buf,"visible="))v=atoi(s+8); if(const char* s=strstr(buf,"theme="))t=atoi(s+6); if(const char* s=strstr(buf,"corner="))c=atoi(s+7); if(const char* s=strstr(buf,"mini="))m=atoi(s+5); if(const char* s=strstr(buf,"keyToggle="))sscanf(s+10,"%x",&kt); if(const char* s=strstr(buf,"keyTheme="))sscanf(s+9,"%x",&kth); if(const char* s=strstr(buf,"keyCorner="))sscanf(s+10,"%x",&kc); if(const char* s=strstr(buf,"keyMini="))sscanf(s+8,"%x",&km); if(const char* s=strstr(buf,"widgetKey="))sscanf(s+10,"%63s",g_widKey); if(const char* s=strstr(buf,"widgetLabel="))sscanf(s+12,"%47[^\r\n]",g_widLbl); g_visible.store(v!=0); g_mini.store(m!=0); if(t>=0&&t<5){g_themeIdx.store(t);g_accent=kThemes[t];} if(c>=0&&c<4)g_cornerIdx.store(c); if(kt>0&&kt<255)g_vkTog=(int)kt; if(kth>0&&kth<255)g_vkThm=(int)kth; if(kc>0&&kc<255)g_vkCor=(int)kc; if(km>0&&km<255)g_vkMin=(int)km; } else { SaveConfig(); } }
+static void SaveConfig() { char cfg[MAX_PATH]{}; GetCfgPath(cfg, MAX_PATH); if (FILE* f = fopen(cfg, "wb")) { fprintf(f, "visible=%d\r\ntheme=%d\r\ncorner=%d\r\nmini=%d\r\nkeyToggle=0x%X\r\nkeyTheme=0x%X\r\nkeyCorner=0x%X\r\nkeyMini=0x%X\r\nwidgetKey=%s\r\nwidgetLabel=%s\r\nwidgetMax=%.0f\r\nwidgetKey2=%s\r\nwidgetLabel2=%s\r\nwidgetMax2=%.0f\r\n", g_visible.load()?1:0, g_themeIdx.load(), g_cornerIdx.load(), g_mini.load()?1:0, g_vkTog, g_vkThm, g_vkCor, g_vkMin, g_widKey, g_widLbl, g_widMax, g_widKey2, g_widLbl2, g_widMax2); fclose(f); g_cfgMtime = GetCfgMtime(cfg); } }
+static void LoadConfig() { char cfg[MAX_PATH]{}; GetCfgPath(cfg, MAX_PATH); if (FILE* f = fopen(cfg, "rb")) { char buf[512]{}; size_t n = fread(buf, 1, sizeof(buf)-1, f); buf[n]=0; fclose(f); g_cfgMtime = GetCfgMtime(cfg); int v=1,t=0,c=0,m=0; unsigned int kt=0,kth=0,kc=0,km=0; if(const char* s=strstr(buf,"visible="))v=atoi(s+8); if(const char* s=strstr(buf,"theme="))t=atoi(s+6); if(const char* s=strstr(buf,"corner="))c=atoi(s+7); if(const char* s=strstr(buf,"mini="))m=atoi(s+5); if(const char* s=strstr(buf,"keyToggle="))sscanf(s+10,"%x",&kt); if(const char* s=strstr(buf,"keyTheme="))sscanf(s+9,"%x",&kth); if(const char* s=strstr(buf,"keyCorner="))sscanf(s+10,"%x",&kc); if(const char* s=strstr(buf,"keyMini="))sscanf(s+8,"%x",&km); if(const char* s=strstr(buf,"widgetKey="))sscanf(s+10,"%63s",g_widKey); if(const char* s=strstr(buf,"widgetLabel="))sscanf(s+12,"%47[^\r\n]",g_widLbl); if(const char* s=strstr(buf,"widgetMax="))g_widMax=atof(s+10); if(const char* s=strstr(buf,"widgetKey2="))sscanf(s+11,"%63s",g_widKey2); if(const char* s=strstr(buf,"widgetLabel2="))sscanf(s+13,"%47[^\r\n]",g_widLbl2); if(const char* s=strstr(buf,"widgetMax2="))g_widMax2=atof(s+11); g_visible.store(v!=0); g_mini.store(m!=0); if(t>=0&&t<5){g_themeIdx.store(t);g_accent=kThemes[t];} if(c>=0&&c<4)g_cornerIdx.store(c); if(kt>0&&kt<255)g_vkTog=(int)kt; if(kth>0&&kth<255)g_vkThm=(int)kth; if(kc>0&&kc<255)g_vkCor=(int)kc; if(km>0&&km<255)g_vkMin=(int)km; } else { SaveConfig(); } }
 static HWND FindOpenMWWindow() { for (HWND h = GetTopWindow(nullptr); h; h = GetNextWindow(h, GW_HWNDNEXT)) { if (h == g_ovWnd || !IsWindowVisible(h) || IsIconic(h)) continue; DWORD wp = 0; GetWindowThreadProcessId(h, &wp); if (wp == GetCurrentProcessId()) { RECT rc{}; GetClientRect(h, &rc); if (rc.right - rc.left >= 640 && rc.bottom - rc.top >= 480) return h; } } return nullptr; }
 static void ParseFrame(double& fpsOut, double& msOut) {
     static ULONGLONG prevFrames = 0, prevTick = 0; static double lastFps = 0.0, lastMs = 0.0; ULONGLONG curTick = GetTickCount64(); bool gotEngine = false; char logDir[MAX_PATH]{};
@@ -43,31 +43,43 @@ static void ParseShared(char* baseOut, double& peakSpd, int& reloads, int& ramOu
     }
     CloseHandle(hm);
 }
-static void ReadPluginWidget(char* out, size_t outSz) {
-    out[0] = 0;
-    if (!g_widKey[0]) return;
-    HANDLE hm = OpenFileMappingA(FILE_MAP_READ, FALSE, "Local\\OpenMW_PluginState");
-    if (!hm) return;
-    if (const char* p = (const char*)MapViewOfFile(hm, FILE_MAP_READ, 0, 0, 4096)) {
-        char pat[72]{}; snprintf(pat, sizeof(pat), "%s=", g_widKey);
-        const char* cur = p;
-        while (*cur) {
-            if (strncmp(cur, pat, strlen(pat)) == 0) {
-                const char* val = cur + strlen(pat);
-                const char* e = strpbrk(val, "\r\n");
-                size_t n = e ? (size_t)(e - val) : strlen(val);
-                if (n > 64) n = 64;
-                char vbuf[68]{}; memcpy(vbuf, val, n); vbuf[n] = 0;
-                snprintf(out, outSz, "%s: %s", g_widLbl[0] ? g_widLbl : g_widKey, vbuf);
-                break;
+static bool ReadStateKey(const char* p, const char* key, const char* lbl, double maxV, char* out, size_t outSz, double& pctOut) {
+    out[0] = 0; pctOut = -1.0;
+    if (!p || !key || !key[0]) return false;
+    char pat[72]{}; snprintf(pat, sizeof(pat), "%s=", key);
+    const char* cur = p;
+    while (*cur) {
+        if (strncmp(cur, pat, strlen(pat)) == 0) {
+            const char* val = cur + strlen(pat);
+            const char* e = strpbrk(val, "\r\n");
+            size_t n = e ? (size_t)(e - val) : strlen(val);
+            if (n > 64) n = 64;
+            char vbuf[68]{}; memcpy(vbuf, val, n); vbuf[n] = 0;
+            if (maxV > 0.0) {
+                char* endp = nullptr; double num = strtod(vbuf, &endp);
+                if (endp != vbuf) {
+                    pctOut = num / maxV; if (pctOut < 0.0) pctOut = 0.0; if (pctOut > 1.0) pctOut = 1.0;
+                    snprintf(out, outSz, "%s: %.0f/%.0f", lbl[0] ? lbl : key, num, maxV);
+                    return true;
+                }
             }
-            const char* nl = strchr(cur, '\n');
-            if (!nl) break;
-            cur = nl + 1;
+            snprintf(out, outSz, "%s: %s", lbl[0] ? lbl : key, vbuf);
+            return true;
         }
-        UnmapViewOfFile(p);
+        const char* nl = strchr(cur, '\n');
+        if (!nl) break;
+        cur = nl + 1;
     }
-    CloseHandle(hm);
+    return false;
+}
+static void DrawWidgetSlot(HDC mem, int y, const char* txt, double pct) {
+    SetTextColor(mem, g_accent); TextOutA(mem, 10, y, txt, (int)strlen(txt));
+    if (pct >= 0.0) {
+        const int bx = 250, bw = 134; int fw = (int)(pct * bw);
+        RECT bg{ bx, y + 2, bx + bw, y + 13 }, fg{ bx, y + 2, bx + fw, y + 13 };
+        HBRUSH b1 = CreateSolidBrush(RGB(35, 45, 60)), b2 = CreateSolidBrush(g_accent);
+        FillRect(mem, &bg, b1); FillRect(mem, &fg, b2); DeleteObject(b1); DeleteObject(b2);
+    }
 }
 static void RenderLayered(HWND hwnd, int x, int y, int W, int H, bool mini) {
     HDC scr = GetDC(nullptr), mem = CreateCompatibleDC(scr);
@@ -86,7 +98,7 @@ static void RenderLayered(HWND hwnd, int x, int y, int W, int H, bool mini) {
         char mline[128]; snprintf(mline, sizeof(mline), "FPS:%4.0f | %4.0fpx/s | %dMB [F10]", fps, spd, ram);
         SetTextColor(mem, g_accent); TextOutA(mem, 8, 6, mline, (int)strlen(mline));
     } else {
-        SetTextColor(mem, g_accent); const char* hdr = "OpenMW_NativeLoader v1.30.0 [Hotkeys]"; TextOutA(mem, 10, 8, hdr, (int)strlen(hdr));
+        SetTextColor(mem, g_accent); const char* hdr = "OpenMW_NativeLoader v1.31.0 [Hotkeys]"; TextOutA(mem, 10, 8, hdr, (int)strlen(hdr));
         char line1[128], line2[128]; snprintf(line1, sizeof(line1), "FPS:%4.1f (%.1fms) | %dMB | Rel:%d", fps, fms, ram, rel); snprintf(line2, sizeof(line2), "Flick: %5.0f px/s (Peak %4.0f)", spd, holdSpd);
         SetTextColor(mem, RGB(230, 240, 250)); TextOutA(mem, 10, 28, line1, (int)strlen(line1)); TextOutA(mem, 10, 48, line2, (int)strlen(line2));
         const int bx = 250, bw = 134; int barW = (int)((spd > 4000.0 ? 4000.0 : spd) / 4000.0 * bw); int peakX = bx + (int)((holdSpd > 4000.0 ? 4000.0 : holdSpd) / 4000.0 * (bw - 2));
@@ -97,7 +109,7 @@ static void RenderLayered(HWND hwnd, int x, int y, int W, int H, bool mini) {
         HBRUSH gHi = CreateSolidBrush(RGB(80, 240, 140)), gMid = CreateSolidBrush(RGB(255, 195, 65)), gLo = CreateSolidBrush(RGB(245, 85, 85));
         for (int i = 0; i < 60; ++i) { double v = g_fpsHist[(g_fpsIdx + i) % 60]; if (v <= 0.1) continue; int h = (int)((v > 75.0 ? 75.0 : v) / 75.0 * 22.0); if (h < 2) h = 2; int sx = 14 + i * 6; RECT sBar{ sx, 94 - h, sx + 4, 94 }; FillRect(mem, &sBar, v >= 55.0 ? gHi : (v >= 35.0 ? gMid : gLo)); }
         DeleteObject(gHi); DeleteObject(gMid); DeleteObject(gLo);
-        char widTxt[128]{}; ReadPluginWidget(widTxt, sizeof(widTxt)); if (banner[0]) { SetTextColor(mem, RGB(255, 220, 95)); TextOutA(mem, 10, 102, banner, (int)strlen(banner)); } else if (widTxt[0]) { SetTextColor(mem, g_accent); TextOutA(mem, 10, 102, widTxt, (int)strlen(widTxt)); }
+        char w1[128]{}, w2[128]{}; double p1 = -1.0, p2 = -1.0; if (HANDLE hm = OpenFileMappingA(FILE_MAP_READ, FALSE, "Local\\OpenMW_PluginState")) { if (const char* sp = (const char*)MapViewOfFile(hm, FILE_MAP_READ, 0, 0, 4096)) { ReadStateKey(sp, g_widKey, g_widLbl, g_widMax, w1, sizeof(w1), p1); ReadStateKey(sp, g_widKey2, g_widLbl2, g_widMax2, w2, sizeof(w2), p2); UnmapViewOfFile(sp); } CloseHandle(hm); } if (banner[0]) { SetTextColor(mem, RGB(255, 220, 95)); TextOutA(mem, 10, 102, banner, (int)strlen(banner)); } else if (w1[0]) { DrawWidgetSlot(mem, 102, w1, p1); } if (w2[0]) { DrawWidgetSlot(mem, 120, w2, p2); }
     }
     SelectObject(mem, oldF); DeleteObject(fnt);
     if (px) { for (int i = 0; i < W * H; ++i) { uint32_t c = px[i] & 0x00FFFFFF; uint32_t a = (c == 0x000E1218) ? 225u : 255u; px[i] = (a << 24) | ((((c >> 16) & 0xFF) * a / 255u) << 16) | ((((c >> 8) & 0xFF) * a / 255u) << 8) | ((c & 0xFF) * a / 255u); } }
@@ -108,7 +120,7 @@ static LRESULT CALLBACK OvProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) { retu
 static DWORD WINAPI OverlayThread(LPVOID) {
     LoadConfig();
     WNDCLASSA wc{}; wc.lpfnWndProc = OvProc; wc.hInstance = GetModuleHandleA(nullptr); wc.lpszClassName = "OpenMW_NativeOverlayULW"; RegisterClassA(&wc);
-    g_ovWnd = CreateWindowExA(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, wc.lpszClassName, "OpenMW Native Overlay", WS_POPUP, 24, 24, 396, 126, nullptr, nullptr, wc.hInstance, nullptr);
+    g_ovWnd = CreateWindowExA(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, wc.lpszClassName, "OpenMW Native Overlay", WS_POPUP, 24, 24, 396, 144, nullptr, nullptr, wc.hInstance, nullptr);
     uint64_t lastPaint = 0, lastCfgCheck = 0; bool wasShown = false;
     while (g_run.load()) {
         if (GetTickCount64() - lastCfgCheck >= 500) { lastCfgCheck = GetTickCount64(); char cfg[MAX_PATH]{}; GetCfgPath(cfg, MAX_PATH); uint64_t mt = GetCfgMtime(cfg); if (mt != 0 && mt != g_cfgMtime) LoadConfig(); }

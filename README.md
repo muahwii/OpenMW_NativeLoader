@@ -1,4 +1,4 @@
-# OpenMW_NativeLoader (v1.30.0)
+# OpenMW_NativeLoader (v1.31.0)
 
 Native x64 plugin loader (`version.dll` proxy), OpenMW-Lua bridge, and transparent overlay HUD for OpenMW on Windows.
 
