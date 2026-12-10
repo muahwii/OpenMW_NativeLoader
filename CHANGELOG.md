@@ -16,3 +16,6 @@
 
 ## v1.9.4 - 2026-12-10
 - Auto-hid overlay when OpenMW is unfocused (Alt+Tab) and re-asserted HWND_TOPMOST z-order on focus gain for Windows DWM borderless fullscreen.
+
+## v1.9.5 - 2026-12-10
+- Switched F7/F8/F9 hotkeys to GetAsyncKeyState polling (bypassing SDL2 raw input capture) and matched foreground focus by GetWindowThreadProcessId so borderless fullscreen always displays the HUD.
