@@ -213,6 +213,69 @@ static bool LoadShd(const std::string& nm, const std::string& src, const std::st
 }
 static void UnloadShd(Plug& p) { if (p.shut) p.shut(); if (p.m) FreeLibrary(p.m); if (!p.shd.empty()) DeleteFileA(p.shd.c_str()); p.m = nullptr; }
 
+static std::mutex g_cfgMtx;
+static std::string BuildPluginIniPath(const char* pluginName) {
+    char mod[MAX_PATH]{};
+    GetModuleFileNameA(nullptr, mod, MAX_PATH);
+    if (char* sl = strrchr(mod, '\\')) *(sl + 1) = 0;
+    std::string safe;
+    for (const char* p = pluginName; p && *p; ++p) {
+        char c = *p;
+        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-') safe += c;
+    }
+    if (safe.empty()) safe = "plugin";
+    return std::string(mod) + "OpenMW_Plugins\\" + safe + ".ini";
+}
+static bool NativeGetPluginConfig(const char* pluginName, const char* key, const char* defaultVal, char* outBuf, size_t bufSize) {
+    if (!outBuf || bufSize == 0) return false;
+    const char* def = defaultVal ? defaultVal : "";
+    strncpy(outBuf, def, bufSize - 1); outBuf[bufSize - 1] = 0;
+    if (!pluginName || !*pluginName || !key || !*key) return false;
+    std::lock_guard<std::mutex> lk(g_cfgMtx);
+    FILE* f = fopen(BuildPluginIniPath(pluginName).c_str(), "rb");
+    if (!f) return false;
+    char line[1024]{};
+    std::string prefix = std::string(key) + "=";
+    bool found = false;
+    while (fgets(line, sizeof(line), f)) {
+        size_t len = strlen(line);
+        while (len > 0 && (line[len - 1] == '\r' || line[len - 1] == '\n')) line[--len] = 0;
+        if (strncmp(line, prefix.c_str(), prefix.size()) == 0) {
+            strncpy(outBuf, line + prefix.size(), bufSize - 1); outBuf[bufSize - 1] = 0;
+            found = true; break;
+        }
+    }
+    fclose(f);
+    return found;
+}
+static bool NativeSetPluginConfig(const char* pluginName, const char* key, const char* value) {
+    if (!pluginName || !*pluginName || !key || !*key) return false;
+    std::lock_guard<std::mutex> lk(g_cfgMtx);
+    std::string path = BuildPluginIniPath(pluginName);
+    std::vector<std::string> lines;
+    std::string prefix = std::string(key) + "=";
+    std::string entry = prefix + (value ? value : "");
+    bool replaced = false;
+    if (FILE* f = fopen(path.c_str(), "rb")) {
+        char line[1024]{};
+        while (fgets(line, sizeof(line), f)) {
+            size_t len = strlen(line);
+            while (len > 0 && (line[len - 1] == '\r' || line[len - 1] == '\n')) line[--len] = 0;
+            if (strncmp(line, prefix.c_str(), prefix.size()) == 0) {
+                if (!replaced) { lines.push_back(entry); replaced = true; }
+            } else if (len > 0) {
+                lines.emplace_back(line);
+            }
+        }
+        fclose(f);
+    }
+    if (!replaced) lines.push_back(entry);
+    FILE* out = fopen(path.c_str(), "wb");
+    if (!out) return false;
+    for (const auto& l : lines) fprintf(out, "%s\r\n", l.c_str());
+    fclose(out);
+    return true;
+}
 static DWORD WINAPI Loader(LPVOID) {
     char ex[MAX_PATH]; GetModuleFileNameA(nullptr, ex, MAX_PATH);
     std::string dir(ex); dir = dir.substr(0, dir.find_last_of("\\/"));
@@ -227,7 +290,7 @@ static DWORD WINAPI Loader(LPVOID) {
     for (HANDLE h = FindFirstFileA((sdir + "\\*.dll").c_str(), &fd); h != INVALID_HANDLE_VALUE;) {
         do { DeleteFileA((sdir + "\\" + fd.cFileName).c_str()); } while (FindNextFileA(h, &fd)); FindClose(h); break;
     }
-    OpenMWPluginAPI api{ OPENMW_NATIVE_API_VERSION, g_base, g_sz, &Log, &Scan, &NativeHook, &NativeUnhook, &NativeReadMemory, &NativeWriteMemory, &NativeSetSharedState, &NativeRegisterCmd, &NativeUnregisterCmd, &NativeEmitLuaEvent };
+        OpenMWPluginAPI api{ OPENMW_NATIVE_API_VERSION, g_base, g_sz, &Log, &Scan, &NativeHook, &NativeUnhook, &NativeReadMemory, &NativeWriteMemory, &NativeSetSharedState, &NativeRegisterCmd, &NativeUnregisterCmd, &NativeEmitLuaEvent, &NativeGetPluginConfig, &NativeSetPluginConfig };
     for (HANDLE h = FindFirstFileA((pdir + "\\*.dll").c_str(), &fd); h != INVALID_HANDLE_VALUE;) {
         do {
             if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;

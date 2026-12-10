@@ -1,4 +1,8 @@
-﻿## v1.37.2
+﻿## v1.38.0
+- **SDK v6 Persistent Plugin Config (GetPluginConfig / SetPluginConfig):** Upgraded OPENMW_NATIVE_API_VERSION to 6 in src\openmw_native_api.h and src\version.cpp so native plugins persist key=value settings in OpenMW_Plugins\<PluginName>.ini.
+- **Overlay Event Ring Toast (OpenMW_Overlay.dll):** Added read-only Local\OpenMW_PluginEvent subscription (showEventToast=1 in overlay_config.ini) to flash incoming [channel] payload events on the in-game HUD for 3 seconds.
+
+## v1.37.2
 - **Fix:** Implemented ReadLogTail() in src\OpenMW_NativeMonitor.cpp to stream the trailing lines of OpenMW_NativeLoader.log into OpenMW_Monitor_Snapshot.txt and removed stray core.py artifacts.
 
 ## v1.37.1
