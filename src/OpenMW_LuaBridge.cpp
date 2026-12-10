@@ -114,7 +114,7 @@ static void SetClip(const std::string& s) {
 static void WriteState() {
     if (g_statePath.empty()) { return; } if (!g_hCmdMap) { g_hCmdMap = CreateFileMappingA(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, 1024, "Local\\OpenMW_NativeCmd"); if (g_hCmdMap) g_pCmdMap = (char*)MapViewOfFile(g_hCmdMap, FILE_MAP_ALL_ACCESS, 0, 0, 1024); } if (!g_hMap) { g_hMap = CreateFileMappingA(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, 4096, "Local\\OpenMW_NativeBridge"); if (g_hMap) g_pMap = (char*)MapViewOfFile(g_hMap, FILE_MAP_ALL_ACCESS, 0, 0, 4096); }
     char b[4096];
-    snprintf(b, sizeof(b), "loaded=1\napiVersion=5\nexeBase=0x%llX\nreloadCount=%d\nclipboard=%s\nlastMem=%s\nlastScan=%s\nextCmdSeq=%u\nextCmd=%s\novToggle=%d\novX=%d\novY=%d\novColor=%s\novBanner=%s\nkeyMask=%u\nwinW=%d\nwinH=%d\nfocused=%d\nramMB=%u\ntargetFps=%d\nrealFps=%.1f\nframeMs=%.2f\nframes=%llu\nioResult=%s\nqpcUs=%llu\nmouseDx=%.1f\nmouseDy=%.1f\nmousePeakSpd=%.1f\n", (unsigned long long)(g_api ? g_api->exeBase : 0), g_reloads, Esc(GetClip()).c_str(), Esc(g_mem).c_str(), Esc(g_scan).c_str(), g_luaExtSeq, Esc(g_luaExtCmd).c_str(), g_ovToggle, g_ovX, g_ovY, Esc(g_ovColor).c_str(), Esc(g_ovBanner).c_str(), g_keyMask, g_winW, g_winH, g_focused, g_ramMB, g_targetFps, g_realFps, g_frameMs, (unsigned long long)g_frameCnt, Esc(g_ioResult).c_str(), (unsigned long long)g_qpcUs, g_lastMouseDx, g_lastMouseDy, g_peakMouseSpd); g_peakMouseSpd *= 0.65;
+    snprintf(b, sizeof(b), "loaded=1\napiVersion=6\nexeBase=0x%llX\nreloadCount=%d\nclipboard=%s\nlastMem=%s\nlastScan=%s\nextCmdSeq=%u\nextCmd=%s\novToggle=%d\novX=%d\novY=%d\novColor=%s\novBanner=%s\nkeyMask=%u\nwinW=%d\nwinH=%d\nfocused=%d\nramMB=%u\ntargetFps=%d\nrealFps=%.1f\nframeMs=%.2f\nframes=%llu\nioResult=%s\nqpcUs=%llu\nmouseDx=%.1f\nmouseDy=%.1f\nmousePeakSpd=%.1f\n", (unsigned long long)(g_api ? g_api->exeBase : 0), g_reloads, Esc(GetClip()).c_str(), Esc(g_mem).c_str(), Esc(g_scan).c_str(), g_luaExtSeq, Esc(g_luaExtCmd).c_str(), g_ovToggle, g_ovX, g_ovY, Esc(g_ovColor).c_str(), Esc(g_ovBanner).c_str(), g_keyMask, g_winW, g_winH, g_focused, g_ramMB, g_targetFps, g_realFps, g_frameMs, (unsigned long long)g_frameCnt, Esc(g_ioResult).c_str(), (unsigned long long)g_qpcUs, g_lastMouseDx, g_lastMouseDy, g_peakMouseSpd); g_peakMouseSpd *= 0.65;
     if (!g_pPlugStateMap) { if (!g_hPlugStateMap) g_hPlugStateMap = OpenFileMappingA(FILE_MAP_READ, FALSE, "Local\\OpenMW_PluginState"); if (g_hPlugStateMap) g_pPlugStateMap = (const char*)MapViewOfFile(g_hPlugStateMap, FILE_MAP_READ, 0, 0, 4096); }
     if (!g_pPlugEvtMap) { if (!g_hPlugEvtMap) g_hPlugEvtMap = OpenFileMappingA(FILE_MAP_READ, FALSE, "Local\\OpenMW_PluginEvent"); if (g_hPlugEvtMap) g_pPlugEvtMap = (const char*)MapViewOfFile(g_hPlugEvtMap, FILE_MAP_READ, 0, 0, 4096); }
     std::string evLine = "pluginEvents=";
@@ -126,7 +126,7 @@ static void WriteState() {
         if (cur.size() + extra.size() < 4095) cur += extra;
     }
     if (g_pMap) { snprintf(g_pMap, 4096, "%s", cur.c_str()); } if (cur == g_lastWritten) return; g_lastWritten = cur; HANDLE h = CreateFileA(g_statePath.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, 0, nullptr);
-    if (h != INVALID_HANDLE_VALUE) { DWORD w; std::string fOut = std::string(b) + evLine; WriteFile(h, fOut.c_str(), (DWORD)fOut.size(), &w, nullptr); CloseHandle(h); }
+    if (h != INVALID_HANDLE_VALUE) { DWORD w; std::string fOut = cur; WriteFile(h, fOut.c_str(), (DWORD)fOut.size(), &w, nullptr); CloseHandle(h); }
 }
 
 static std::string ReadMem(uintptr_t rva, size_t n) {
@@ -199,6 +199,24 @@ static void Exec(const std::string& c) {
             if (g_pPlugCmdOut && !ch.empty()) {
                 snprintf(g_pPlugCmdOut, 4096, "%u|%s|%s", ++g_plugCmdSeq, ch.c_str(), pay.c_str());
             }
+        }
+    } else if (c.rfind("PLGCFG_SET|", 0) == 0 && g_api && g_api->SetPluginConfig) {
+        size_t b1 = c.find('|', 11);
+        size_t b2 = (b1 != std::string::npos) ? c.find('|', b1 + 1) : std::string::npos;
+        if (b1 != std::string::npos && b2 != std::string::npos) {
+            std::string plg = c.substr(11, b1 - 11), key = c.substr(b1 + 1, b2 - b1 - 1), val = c.substr(b2 + 1);
+            if (g_api->SetPluginConfig(plg.c_str(), key.c_str(), val.c_str()) && g_api->SetSharedState) {
+                g_api->SetSharedState(("cfg_" + plg + "_" + key).c_str(), val.c_str());
+            }
+        }
+    } else if (c.rfind("PLGCFG_GET|", 0) == 0 && g_api && g_api->GetPluginConfig) {
+        size_t b1 = c.find('|', 11);
+        size_t b2 = (b1 != std::string::npos) ? c.find('|', b1 + 1) : std::string::npos;
+        if (b1 != std::string::npos && b2 != std::string::npos) {
+            std::string plg = c.substr(11, b1 - 11), key = c.substr(b1 + 1, b2 - b1 - 1), defv = c.substr(b2 + 1);
+            char out[512]{};
+            g_api->GetPluginConfig(plg.c_str(), key.c_str(), defv.c_str(), out, sizeof(out));
+            if (g_api->SetSharedState) g_api->SetSharedState(("cfg_" + plg + "_" + key).c_str(), out);
         }
     } else if (c.rfind("FWRITE|", 0) == 0) {
         size_t bar = c.find('|', 7);

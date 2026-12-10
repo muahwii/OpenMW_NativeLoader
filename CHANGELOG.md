@@ -1,4 +1,7 @@
-﻿## v1.38.0
+﻿## v1.39.0
+- **Lua SDK v6 Plugin Config (getPluginConfig / setPluginConfig):** Upgraded OpenMW_LuaBridge.cpp, player.lua, and global.lua to ersion = 6 (35 Lua symbols) with PLGCFG_GET and PLGCFG_SET handlers backed by OpenMW_Plugins\<PluginName>.ini.
+
+## v1.38.0
 - **SDK v6 Persistent Plugin Config (GetPluginConfig / SetPluginConfig):** Upgraded OPENMW_NATIVE_API_VERSION to 6 in src\openmw_native_api.h and src\version.cpp so native plugins persist key=value settings in OpenMW_Plugins\<PluginName>.ini.
 - **Overlay Event Ring Toast (OpenMW_Overlay.dll):** Added read-only Local\OpenMW_PluginEvent subscription (showEventToast=1 in overlay_config.ini) to flash incoming [channel] payload events on the in-game HUD for 3 seconds.
 

@@ -19,7 +19,21 @@ local KEY_MAP = {
 local core = require('openmw.core')
 local lastEvtSeq = 0
 local api = {
-    version = 5,
+    version = 6,
+    getPluginConfig = function(plg, key, defVal)
+        local p = tostring(plg or ""):gsub("[^%w_-]", "")
+        local k = tostring(key or ""):gsub("[^%w_.-]", "")
+        if p == "" or k == "" then return tostring(defVal or "") end
+        local cur = st()["cfg_" .. p .. "_" .. k]
+        if cur ~= nil then return tostring(cur) end
+        cmd("PLGCFG_GET|" .. p .. "|" .. k .. "|" .. tostring(defVal or ""):gsub("[\r\n]", " "))
+        return tostring(defVal or "")
+    end,
+    setPluginConfig = function(plg, key, val)
+        local p = tostring(plg or ""):gsub("[^%w_-]", "")
+        local k = tostring(key or ""):gsub("[^%w_.-]", "")
+        if p ~= "" and k ~= "" then cmd("PLGCFG_SET|" .. p .. "|" .. k .. "|" .. tostring(val or ""):gsub("[\r\n]", " ")) end
+    end,
     pollPluginEvents = function()
         local raw = st().pluginEvents or ""
         local out = {}
