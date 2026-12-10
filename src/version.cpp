@@ -3,6 +3,7 @@
 #include <windows.h>
 #include <psapi.h>
 #include <cstdio>
+#include <share.h>
 #include <cstdarg>
 #include <vector>
 #include <string>
@@ -74,7 +75,7 @@ static void UnloadShd(Plug& p) { if (p.shut) p.shut(); if (p.m) FreeLibrary(p.m)
 static DWORD WINAPI Loader(LPVOID) {
     char ex[MAX_PATH]; GetModuleFileNameA(nullptr, ex, MAX_PATH);
     std::string dir(ex); dir = dir.substr(0, dir.find_last_of("\\/"));
-    fopen_s(&g_log, (dir + "\\OpenMW_NativeLoader.log").c_str(), "w");
+    g_log = _fsopen((dir + "\\OpenMW_NativeLoader.log").c_str(), "w", _SH_DENYNO);
     MODULEINFO mi{};
     if (GetModuleInformation(GetCurrentProcess(), GetModuleHandleA(nullptr), &mi, sizeof(mi))) { g_base = (uintptr_t)mi.lpBaseOfDll; g_sz = mi.SizeOfImage; }
     Log("=== OpenMW Native Plugin Loader v0.3-wip (Hot-Reload) ===");
