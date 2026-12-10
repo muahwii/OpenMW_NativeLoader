@@ -49,3 +49,6 @@
 
 ## v1.11.1 - 2026-12-10
 - Added Releases download badge, F7/F8/F9 hotkey guide, and API_REFERENCE link to README.md.
+
+## v1.12.0 - 2026-12-10
+- Added F10 compact Mini-HUD mode (268x28 single-line bar) and live process amMB readout to OpenMW_Overlay.dll, persisted in overlay_config.ini.

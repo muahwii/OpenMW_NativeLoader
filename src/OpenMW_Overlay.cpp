@@ -8,15 +8,15 @@
 #include <atomic>
 #include "openmw_native_api.h"
 static const OpenMWPluginAPI* g_api = nullptr;
-static std::atomic<bool> g_run{false}, g_visible{true};
+static std::atomic<bool> g_run{false}, g_visible{true}, g_mini{false};
 static std::atomic<int> g_themeIdx{0}, g_cornerIdx{0};
 static HANDLE g_th = nullptr; static HWND g_ovWnd = nullptr;
 static int g_lastOvTog = -1, g_ovPosX = 18, g_ovPosY = 18, g_fpsIdx = 0;
 static COLORREF g_accent = RGB(64, 180, 255); static double g_fpsHist[60]{};
 static const COLORREF kThemes[5] = { RGB(64,180,255), RGB(245,195,65), RGB(80,240,140), RGB(245,85,95), RGB(185,120,255) };
 static void GetCfgPath(char* out, size_t sz) { GetModuleFileNameA(nullptr, out, (DWORD)sz); if (char* sl = strrchr(out, 92)) strcpy(sl + 1, "OpenMW_Plugins\\overlay_config.ini"); }
-static void SaveConfig() { char cfg[MAX_PATH]{}; GetCfgPath(cfg, MAX_PATH); if (FILE* f = fopen(cfg, "wb")) { fprintf(f, "visible=%d\r\ntheme=%d\r\ncorner=%d\r\n", g_visible.load() ? 1 : 0, g_themeIdx.load(), g_cornerIdx.load()); fclose(f); } }
-static void LoadConfig() { char cfg[MAX_PATH]{}; GetCfgPath(cfg, MAX_PATH); if (FILE* f = fopen(cfg, "rb")) { char buf[256]{}; size_t n = fread(buf, 1, sizeof(buf) - 1, f); buf[n] = 0; fclose(f); int v = 1, t = 0, c = 0; if (const char* s = strstr(buf, "visible=")) v = atoi(s + 8); if (const char* s = strstr(buf, "theme=")) t = atoi(s + 6); if (const char* s = strstr(buf, "corner=")) c = atoi(s + 7); g_visible.store(v != 0); if (t >= 0 && t < 5) { g_themeIdx.store(t); g_accent = kThemes[t]; } if (c >= 0 && c < 4) g_cornerIdx.store(c); } }
+static void SaveConfig() { char cfg[MAX_PATH]{}; GetCfgPath(cfg, MAX_PATH); if (FILE* f = fopen(cfg, "wb")) { fprintf(f, "visible=%d\r\ntheme=%d\r\ncorner=%d\r\nmini=%d\r\n", g_visible.load()?1:0, g_themeIdx.load(), g_cornerIdx.load(), g_mini.load()?1:0); fclose(f); } }
+static void LoadConfig() { char cfg[MAX_PATH]{}; GetCfgPath(cfg, MAX_PATH); if (FILE* f = fopen(cfg, "rb")) { char buf[256]{}; size_t n = fread(buf, 1, sizeof(buf)-1, f); buf[n]=0; fclose(f); int v=1,t=0,c=0,m=0; if(const char* s=strstr(buf,"visible="))v=atoi(s+8); if(const char* s=strstr(buf,"theme="))t=atoi(s+6); if(const char* s=strstr(buf,"corner="))c=atoi(s+7); if(const char* s=strstr(buf,"mini="))m=atoi(s+5); g_visible.store(v!=0); g_mini.store(m!=0); if(t>=0&&t<5){g_themeIdx.store(t);g_accent=kThemes[t];} if(c>=0&&c<4)g_cornerIdx.store(c); } }
 static HWND FindOpenMWWindow() { for (HWND h = GetTopWindow(nullptr); h; h = GetNextWindow(h, GW_HWNDNEXT)) { if (h == g_ovWnd || !IsWindowVisible(h) || IsIconic(h)) continue; DWORD wp = 0; GetWindowThreadProcessId(h, &wp); if (wp == GetCurrentProcessId()) { RECT rc{}; GetClientRect(h, &rc); if (rc.right - rc.left >= 640 && rc.bottom - rc.top >= 480) return h; } } return nullptr; }
 static void ParseFrame(double& fpsOut, double& msOut) {
     static ULONGLONG prevFrames = 0, prevTick = 0; static double lastFps = 0.0, lastMs = 0.0; ULONGLONG curTick = GetTickCount64(); bool gotEngine = false; char logDir[MAX_PATH]{};
@@ -25,12 +25,13 @@ static void ParseFrame(double& fpsOut, double& msOut) {
     if (curTick - prevTick >= 250) { prevTick = curTick; if (lastFps > 0.5) { g_fpsHist[g_fpsIdx % 60] = lastFps; g_fpsIdx++; } }
     fpsOut = lastFps; msOut = lastMs;
 }
-static void ParseShared(char* baseOut, double& peakSpd, int& reloads, char* bannerOut) {
+static void ParseShared(char* baseOut, double& peakSpd, int& reloads, int& ramOut, char* bannerOut) {
     HANDLE hm = OpenFileMappingA(FILE_MAP_READ, FALSE, "Local\\OpenMW_NativeBridge"); if (!hm) return;
     if (const char* p = (const char*)MapViewOfFile(hm, FILE_MAP_READ, 0, 0, 4096)) {
         if (const char* s = strstr(p, "exeBase=")) sscanf(s + 8, "%31s", baseOut);
         if (const char* s = strstr(p, "mousePeakSpd=")) peakSpd = atof(s + 13);
         if (const char* s = strstr(p, "reloadCount=")) reloads = atoi(s + 12);
+        if (const char* s = strstr(p, "ramMB=")) ramOut = atoi(s + 6);
         if (const char* s = strstr(p, "ovX=")) g_ovPosX = atoi(s + 4);
         if (const char* s = strstr(p, "ovY=")) g_ovPosY = atoi(s + 4);
         if (const char* s = strstr(p, "ovColor=")) { static unsigned int lastRgb = 0x40B4FF; unsigned int rgb = 0; if (sscanf(s + 8, "%x", &rgb) == 1 && rgb != lastRgb) { lastRgb = rgb; g_accent = RGB((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF); } }
@@ -40,31 +41,36 @@ static void ParseShared(char* baseOut, double& peakSpd, int& reloads, char* bann
     }
     CloseHandle(hm);
 }
-static void RenderLayered(HWND hwnd, int x, int y) {
-    const int W = 396, H = 126; HDC scr = GetDC(nullptr), mem = CreateCompatibleDC(scr);
+static void RenderLayered(HWND hwnd, int x, int y, int W, int H, bool mini) {
+    HDC scr = GetDC(nullptr), mem = CreateCompatibleDC(scr);
     BITMAPINFO bi{}; bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER); bi.bmiHeader.biWidth = W; bi.bmiHeader.biHeight = -H; bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 32;
     uint32_t* px = nullptr; HBITMAP bmp = CreateDIBSection(scr, &bi, DIB_RGB_COLORS, (void**)&px, nullptr, 0); HBITMAP oldBmp = (HBITMAP)SelectObject(mem, bmp);
     RECT rc{0, 0, W, H}; HBRUSH bg = CreateSolidBrush(RGB(14, 18, 24)); FillRect(mem, &rc, bg); DeleteObject(bg);
     HPEN pen = CreatePen(PS_SOLID, 2, g_accent); SelectObject(mem, pen); SelectObject(mem, GetStockObject(NULL_BRUSH)); Rectangle(mem, 0, 0, W, H); DeleteObject(pen);
-    char baseStr[32] = "0x0", banner[96] = {0}; double spd = 0.0, fps = 0.0, fms = 0.0; int rel = 0;
-    ParseShared(baseStr, spd, rel, banner); ParseFrame(fps, fms);
+    char baseStr[32] = "0x0", banner[96] = {0}; double spd = 0.0, fps = 0.0, fms = 0.0; int rel = 0, ram = 0;
+    ParseShared(baseStr, spd, rel, ram, banner); ParseFrame(fps, fms);
     static double holdSpd = 0.0; static ULONGLONG holdTick = 0; ULONGLONG now = GetTickCount64();
     if (spd >= holdSpd || now - holdTick > 1500) { holdSpd = spd; holdTick = now; }
     SetBkMode(mem, TRANSPARENT);
     HFONT fnt = CreateFontA(15, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE, ANSI_CHARSET, 0, 0, NONANTIALIASED_QUALITY, FIXED_PITCH, "Consolas");
-    HFONT oldF = (HFONT)SelectObject(mem, fnt); SetTextColor(mem, g_accent);
-    const char* hdr = "OpenMW_NativeLoader v1.10.2 [F7/F8/F9]"; TextOutA(mem, 10, 8, hdr, (int)strlen(hdr));
-    char line1[128], line2[128]; snprintf(line1, sizeof(line1), "FPS: %.1f (%.2fms) | Base: %s | Rel: %d", fps, fms, baseStr, rel); snprintf(line2, sizeof(line2), "Flick: %5.0f px/s (Peak %4.0f)", spd, holdSpd);
-    SetTextColor(mem, RGB(230, 240, 250)); TextOutA(mem, 10, 28, line1, (int)strlen(line1)); TextOutA(mem, 10, 48, line2, (int)strlen(line2));
-    const int bx = 250, bw = 134; int barW = (int)((spd > 4000.0 ? 4000.0 : spd) / 4000.0 * bw); int peakX = bx + (int)((holdSpd > 4000.0 ? 4000.0 : holdSpd) / 4000.0 * (bw - 2));
-    RECT barBg{ bx, 50, bx + bw, 62 }, barFg{ bx, 50, bx + barW, 62 }, peakMk{ peakX, 49, peakX + 2, 63 };
-    HBRUSH b1 = CreateSolidBrush(RGB(35, 45, 60)), b2 = CreateSolidBrush(spd > 900.0 ? RGB(80, 240, 140) : g_accent), b3 = CreateSolidBrush(RGB(255, 255, 255));
-    FillRect(mem, &barBg, b1); FillRect(mem, &barFg, b2); if (holdSpd > 50.0) FillRect(mem, &peakMk, b3); DeleteObject(b1); DeleteObject(b2); DeleteObject(b3);
-    RECT gBg{ 10, 70, 384, 96 }; HBRUSH gb = CreateSolidBrush(RGB(20, 26, 36)); FillRect(mem, &gBg, gb); DeleteObject(gb);
-    HBRUSH gHi = CreateSolidBrush(RGB(80, 240, 140)), gMid = CreateSolidBrush(RGB(255, 195, 65)), gLo = CreateSolidBrush(RGB(245, 85, 85));
-    for (int i = 0; i < 60; ++i) { double v = g_fpsHist[(g_fpsIdx + i) % 60]; if (v <= 0.1) continue; int h = (int)((v > 75.0 ? 75.0 : v) / 75.0 * 22.0); if (h < 2) h = 2; int sx = 14 + i * 6; RECT sBar{ sx, 94 - h, sx + 4, 94 }; FillRect(mem, &sBar, v >= 55.0 ? gHi : (v >= 35.0 ? gMid : gLo)); }
-    DeleteObject(gHi); DeleteObject(gMid); DeleteObject(gLo);
-    if (banner[0]) { SetTextColor(mem, RGB(255, 220, 95)); TextOutA(mem, 10, 102, banner, (int)strlen(banner)); }
+    HFONT oldF = (HFONT)SelectObject(mem, fnt);
+    if (mini) {
+        char mline[128]; snprintf(mline, sizeof(mline), "FPS:%4.0f | %4.0fpx/s | %dMB [F10]", fps, spd, ram);
+        SetTextColor(mem, g_accent); TextOutA(mem, 8, 6, mline, (int)strlen(mline));
+    } else {
+        SetTextColor(mem, g_accent); const char* hdr = "OpenMW_NativeLoader v1.12.0 [F7-F10]"; TextOutA(mem, 10, 8, hdr, (int)strlen(hdr));
+        char line1[128], line2[128]; snprintf(line1, sizeof(line1), "FPS:%4.1f (%.1fms) | %dMB | Rel:%d", fps, fms, ram, rel); snprintf(line2, sizeof(line2), "Flick: %5.0f px/s (Peak %4.0f)", spd, holdSpd);
+        SetTextColor(mem, RGB(230, 240, 250)); TextOutA(mem, 10, 28, line1, (int)strlen(line1)); TextOutA(mem, 10, 48, line2, (int)strlen(line2));
+        const int bx = 250, bw = 134; int barW = (int)((spd > 4000.0 ? 4000.0 : spd) / 4000.0 * bw); int peakX = bx + (int)((holdSpd > 4000.0 ? 4000.0 : holdSpd) / 4000.0 * (bw - 2));
+        RECT barBg{ bx, 50, bx + bw, 62 }, barFg{ bx, 50, bx + barW, 62 }, peakMk{ peakX, 49, peakX + 2, 63 };
+        HBRUSH b1 = CreateSolidBrush(RGB(35, 45, 60)), b2 = CreateSolidBrush(spd > 900.0 ? RGB(80, 240, 140) : g_accent), b3 = CreateSolidBrush(RGB(255, 255, 255));
+        FillRect(mem, &barBg, b1); FillRect(mem, &barFg, b2); if (holdSpd > 50.0) FillRect(mem, &peakMk, b3); DeleteObject(b1); DeleteObject(b2); DeleteObject(b3);
+        RECT gBg{ 10, 70, 384, 96 }; HBRUSH gb = CreateSolidBrush(RGB(20, 26, 36)); FillRect(mem, &gBg, gb); DeleteObject(gb);
+        HBRUSH gHi = CreateSolidBrush(RGB(80, 240, 140)), gMid = CreateSolidBrush(RGB(255, 195, 65)), gLo = CreateSolidBrush(RGB(245, 85, 85));
+        for (int i = 0; i < 60; ++i) { double v = g_fpsHist[(g_fpsIdx + i) % 60]; if (v <= 0.1) continue; int h = (int)((v > 75.0 ? 75.0 : v) / 75.0 * 22.0); if (h < 2) h = 2; int sx = 14 + i * 6; RECT sBar{ sx, 94 - h, sx + 4, 94 }; FillRect(mem, &sBar, v >= 55.0 ? gHi : (v >= 35.0 ? gMid : gLo)); }
+        DeleteObject(gHi); DeleteObject(gMid); DeleteObject(gLo);
+        if (banner[0]) { SetTextColor(mem, RGB(255, 220, 95)); TextOutA(mem, 10, 102, banner, (int)strlen(banner)); }
+    }
     SelectObject(mem, oldF); DeleteObject(fnt);
     if (px) { for (int i = 0; i < W * H; ++i) { uint32_t c = px[i] & 0x00FFFFFF; uint32_t a = (c == 0x000E1218) ? 225u : 255u; px[i] = (a << 24) | ((((c >> 16) & 0xFF) * a / 255u) << 16) | ((((c >> 8) & 0xFF) * a / 255u) << 8) | ((c & 0xFF) * a / 255u); } }
     POINT dst{x, y}, src{0, 0}; SIZE sz{W, H}; BLENDFUNCTION bf{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA}; UpdateLayeredWindow(hwnd, scr, &dst, &sz, mem, &src, 0, &bf, ULW_ALPHA);
@@ -77,13 +83,23 @@ static DWORD WINAPI OverlayThread(LPVOID) {
     g_ovWnd = CreateWindowExA(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, wc.lpszClassName, "OpenMW Native Overlay", WS_POPUP, 24, 24, 396, 126, nullptr, nullptr, wc.hInstance, nullptr);
     uint64_t lastPaint = 0; bool wasShown = false;
     while (g_run.load()) {
-        static bool a7=false,a8=false,a9=false; bool d7=(GetAsyncKeyState(VK_F7)&0x8000)!=0, d8=(GetAsyncKeyState(VK_F8)&0x8000)!=0, d9=(GetAsyncKeyState(VK_F9)&0x8000)!=0;
+        static bool a7=false,a8=false,a9=false,a10=false;
+        bool d7=(GetAsyncKeyState(VK_F7)&0x8000)!=0, d8=(GetAsyncKeyState(VK_F8)&0x8000)!=0, d9=(GetAsyncKeyState(VK_F9)&0x8000)!=0, d10=(GetAsyncKeyState(VK_F10)&0x8000)!=0;
         if(d7&&!a7){ g_visible.store(!g_visible.load()); SaveConfig(); } a7=d7;
         if(d8&&!a8){ int n=(g_themeIdx.load()+1)%5; g_themeIdx.store(n); g_accent=kThemes[n]; SaveConfig(); } a8=d8;
         if(d9&&!a9){ g_cornerIdx.store((g_cornerIdx.load()+1)%4); SaveConfig(); } a9=d9;
+        if(d10&&!a10){ g_mini.store(!g_mini.load()); SaveConfig(); } a10=d10;
         HWND game = FindOpenMWWindow(); bool show = g_visible.load() && (game != nullptr);
-        if (show) { RECT rc{}; GetClientRect(game, &rc); int cw = rc.right - rc.left, ch = rc.bottom - rc.top; int c = g_cornerIdx.load(); int ox = (c == 1 || c == 2) ? (cw - 396 - g_ovPosX) : g_ovPosX; int oy = (c == 2 || c == 3) ? (ch - 126 - g_ovPosY) : g_ovPosY; POINT pt{ ox, oy }; ClientToScreen(game, &pt); SetWindowLongPtrA(g_ovWnd, GWLP_HWNDPARENT, (LONG_PTR)game); if (!wasShown) { ShowWindow(g_ovWnd, SW_SHOWNOACTIVATE); wasShown = true; } SetWindowPos(g_ovWnd, HWND_TOPMOST, pt.x, pt.y, 396, 126, SWP_NOACTIVATE | SWP_NOSIZE); if (GetTickCount64() - lastPaint >= 33) { RenderLayered(g_ovWnd, pt.x, pt.y); lastPaint = GetTickCount64(); } }
-        else if (wasShown) { ShowWindow(g_ovWnd, SW_HIDE); wasShown = false; }
+        if (show) {
+            bool mini = g_mini.load(); int W = mini ? 268 : 396, H = mini ? 28 : 126;
+            RECT rc{}; GetClientRect(game, &rc); int cw = rc.right - rc.left, ch = rc.bottom - rc.top; int c = g_cornerIdx.load();
+            int ox = (c == 1 || c == 2) ? (cw - W - g_ovPosX) : g_ovPosX;
+            int oy = (c == 2 || c == 3) ? (ch - H - g_ovPosY) : g_ovPosY;
+            POINT pt{ ox, oy }; ClientToScreen(game, &pt); SetWindowLongPtrA(g_ovWnd, GWLP_HWNDPARENT, (LONG_PTR)game);
+            if (!wasShown) { ShowWindow(g_ovWnd, SW_SHOWNOACTIVATE); wasShown = true; }
+            SetWindowPos(g_ovWnd, HWND_TOPMOST, pt.x, pt.y, W, H, SWP_NOACTIVATE);
+            if (GetTickCount64() - lastPaint >= 33) { RenderLayered(g_ovWnd, pt.x, pt.y, W, H, mini); lastPaint = GetTickCount64(); }
+        } else if (wasShown) { ShowWindow(g_ovWnd, SW_HIDE); wasShown = false; }
         MSG msg{}; while (PeekMessageA(&msg, nullptr, 0, 0, PM_REMOVE)) { TranslateMessage(&msg); DispatchMessageA(&msg); } Sleep(10);
     }
     if (g_ovWnd) { DestroyWindow(g_ovWnd); g_ovWnd = nullptr; } UnregisterClassA("OpenMW_NativeOverlayULW", wc.hInstance); return 0;
