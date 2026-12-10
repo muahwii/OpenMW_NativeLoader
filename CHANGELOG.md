@@ -25,3 +25,6 @@
 
 ## v1.9.7 - 2026-12-10
 - Assigned GWLP_HWNDPARENT owner to OpenMW's main HWND so Windows DWM composites the overlay above borderless fullscreen DirectFlip swapchains.
+
+## v1.9.8 - 2026-12-10
+- Removed duplicate WH_KEYBOARD_LL hook so GetAsyncKeyState F7/F8/F9 polling toggles cleanly without double-triggering.

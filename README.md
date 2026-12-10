@@ -1,4 +1,4 @@
-# OpenMW_NativeLoader (v1.9.7)
+# OpenMW_NativeLoader (v1.9.8)
 
 C++ native plugin loader (`version.dll` proxy), two-way OpenMW-Lua bridge, and live transparent overlay HUD for **OpenMW (Windows x64)**.
 

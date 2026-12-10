@@ -108,7 +108,7 @@ static LRESULT CALLBACK OvProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) { retu
 static DWORD WINAPI OverlayThread(LPVOID) {
     WNDCLASSA wc{}; wc.lpfnWndProc = OvProc; wc.hInstance = GetModuleHandleA(nullptr); wc.lpszClassName = "OpenMW_NativeOverlayULW"; RegisterClassA(&wc);
     g_ovWnd = CreateWindowExA(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, wc.lpszClassName, "OpenMW Native Overlay", WS_POPUP, 24, 24, 396, 126, nullptr, nullptr, wc.hInstance, nullptr);
-    g_kbHook = SetWindowsHookExA(WH_KEYBOARD_LL, LowLevelKb, GetModuleHandleA(nullptr), 0);
+    // polled via GetAsyncKeyState
     uint64_t lastPaint = 0; bool wasShown = false;
     while (g_run.load()) { static bool a7=false,a8=false,a9=false; bool d7=(GetAsyncKeyState(VK_F7)&0x8000)!=0, d8=(GetAsyncKeyState(VK_F8)&0x8000)!=0, d9=(GetAsyncKeyState(VK_F9)&0x8000)!=0; if(d7&&!a7) g_visible.store(!g_visible.load()); a7=d7; if(d8&&!a8){int n=(g_themeIdx.load()+1)%5; g_themeIdx.store(n); g_accent=kThemes[n];} a8=d8; if(d9&&!a9) g_cornerIdx.store((g_cornerIdx.load()+1)%4); a9=d9;
         HWND game = FindOpenMWWindow(); bool show = g_visible.load() && (game != nullptr);
