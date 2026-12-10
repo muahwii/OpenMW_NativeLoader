@@ -114,7 +114,7 @@ static void RenderLayered(HWND hwnd, int x, int y, int W, int H, bool mini) {
         char mline[128]; snprintf(mline, sizeof(mline), "FPS:%4.0f | %4.0fpx/s | %dMB [F10]", fps, spd, ram);
         SetTextColor(mem, g_accent); TextOutA(mem, 8, 6, mline, (int)strlen(mline));
     } else {
-        SetTextColor(mem, g_accent); char hdr[96]{}; AppendTelemetrySample(now, fps, fms, ram, spd); snprintf(hdr, sizeof(hdr), "OpenMW_NativeLoader v1.48.0 [%sToast:%s]", g_recCsv.load() ? "REC|" : "", g_showToast ? "ON" : "OFF"); TextOutA(mem, 10, 8, hdr, (int)strlen(hdr));
+        SetTextColor(mem, g_accent); char hdr[96]{}; AppendTelemetrySample(now, fps, fms, ram, spd); snprintf(hdr, sizeof(hdr), "OpenMW_NativeLoader v1.49.0 [%sToast:%s]", g_recCsv.load() ? "REC|" : "", g_showToast ? "ON" : "OFF"); TextOutA(mem, 10, 8, hdr, (int)strlen(hdr));
         char line1[128], line2[128]; snprintf(line1, sizeof(line1), "FPS:%4.1f (%.1fms) | %dMB | Rel:%d", fps, fms, ram, rel); snprintf(line2, sizeof(line2), "Flick: %5.0f px/s (Peak %4.0f)", spd, holdSpd);
         SetTextColor(mem, RGB(230, 240, 250)); TextOutA(mem, 10, 28, line1, (int)strlen(line1)); TextOutA(mem, 10, 48, line2, (int)strlen(line2));
         const int bx = 250, bw = 134; int barW = (int)((spd > 4000.0 ? 4000.0 : spd) / 4000.0 * bw); int peakX = bx + (int)((holdSpd > 4000.0 ? 4000.0 : holdSpd) / 4000.0 * (bw - 2));
@@ -125,7 +125,7 @@ static void RenderLayered(HWND hwnd, int x, int y, int W, int H, bool mini) {
         HBRUSH gHi = CreateSolidBrush(RGB(80, 240, 140)), gMid = CreateSolidBrush(RGB(255, 195, 65)), gLo = CreateSolidBrush(RGB(245, 85, 85));
         for (int i = 0; i < 60; ++i) { double v = g_fpsHist[(g_fpsIdx + i) % 60]; if (v <= 0.1) continue; int h = (int)((v > 75.0 ? 75.0 : v) / 75.0 * 22.0); if (h < 2) h = 2; int sx = 14 + i * 6; RECT sBar{ sx, 94 - h, sx + 4, 94 }; FillRect(mem, &sBar, v >= 55.0 ? gHi : (v >= 35.0 ? gMid : gLo)); }
         DeleteObject(gHi); DeleteObject(gMid); DeleteObject(gLo);
-        char w1[128]{}, w2[128]{}; double p1 = -1.0, p2 = -1.0; if (HANDLE hm = OpenFileMappingA(FILE_MAP_READ, FALSE, "Local\\OpenMW_PluginState")) { if (const char* sp = (const char*)MapViewOfFile(hm, FILE_MAP_READ, 0, 0, 4096)) { if (g_widKey[0]) ReadStateKey(sp, g_widKey, g_widLbl, g_widMax, w1, sizeof(w1), p1); else if (strstr(sp, "customPluginActive=1")) ReadStateKey(sp, "customPluginPings", "Plugin Pings", 10.0, w1, sizeof(w1), p1); ReadStateKey(sp, g_widKey2, g_widLbl2, g_widMax2, w2, sizeof(w2), p2); UnmapViewOfFile(sp); } CloseHandle(hm); }         if (g_showToast) {
+        char w1[128]{}, w2[128]{}; double p1 = -1.0, p2 = -1.0; if (HANDLE hm = OpenFileMappingA(FILE_MAP_READ, FALSE, "Local\\OpenMW_PluginState")) { if (const char* sp = (const char*)MapViewOfFile(hm, FILE_MAP_READ, 0, 0, 4096)) { if (g_widKey[0]) ReadStateKey(sp, g_widKey, g_widLbl, g_widMax, w1, sizeof(w1), p1); else if (strstr(sp, "customPluginActive=1")) ReadStateKey(sp, "customPluginPings", "Plugin Pings", 10.0, w1, sizeof(w1), p1); if (g_widKey2[0]) ReadStateKey(sp, g_widKey2, g_widLbl2, g_widMax2, w2, sizeof(w2), p2); else if (strstr(sp, "customPluginActive=1")) ReadStateKey(sp, "customPluginHits", "Combat Hits", 25.0, w2, sizeof(w2), p2); UnmapViewOfFile(sp); } CloseHandle(hm); }         if (g_showToast) {
             if (HANDLE he = OpenFileMappingA(FILE_MAP_READ, FALSE, "Local\\OpenMW_PluginEvent")) {
                 if (const char* ep = (const char*)MapViewOfFile(he, FILE_MAP_READ, 0, 0, 4096)) {
                     const char* last = ep;

@@ -131,6 +131,8 @@ local api = {
 }
 local ui = require('openmw.ui')
 local input = require('openmw.input')
+local selfObj = require('openmw.self')
+local lastCell = ""
 return { interfaceName="OpenMWNative", interface=api,
     eventHandlers = {
         OpenMWNative_PluginEvent = function(data)
@@ -146,8 +148,21 @@ return { interfaceName="OpenMWNative", interface=api,
             local cnt = api.incrementPluginConfigInt("OpenMW_NativeBridge", "linkedHandshakes", 1, 0)
             api.setOverlayBanner("Plugins Linked (#" .. tostring(cnt) .. "): " .. tostring(pay or "ok"), 2500)
         end)
+        api.onEvent("combat_ack", function(pay)
+            api.rumble(0.35, 0.35, 80)
+        end)
         if api.getPluginValue("customPluginActive") == "1" then
             api.sendPluginCommand("custom_ping", "bridge_init")
+        end
+    end,
+    onUpdate=function()
+        local c = selfObj.cell
+        local cname = c and (c.name ~= "" and c.name or c.region) or ""
+        if cname ~= "" and cname ~= lastCell then
+            lastCell = cname
+            if api.getPluginValue("customPluginActive") == "1" then
+                api.sendPluginCommand("cell_changed", cname)
+            end
         end
     end,
     onKeyPress=function(k)

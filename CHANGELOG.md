@@ -1,3 +1,6 @@
+## v1.49.0
+- **Live Gameplay Event Loop (`cell_changed` + `I.Combat.addOnHitHandler` + Dual HUD Gauges):** `player.lua` automatically reports cell transitions (`cell_changed`) and triggers XInput rumble on `combat_ack`, `global.lua` hooks `I.Combat.addOnHitHandler` to dispatch `combat_hit` packets to C++ plugins, `CustomPluginTemplate.dll` persists `cellsVisited` and `combatHits` counters in `CustomPluginTemplate.ini`, and `OpenMW_Overlay.dll` auto-binds Widget 2 to `Combat Hits`.
+
 ## v1.48.0
 - **Unified Reactive Event Router (`I.OpenMWNative.onEvent` / `offEvent`):** Added declarative channel subscriptions (`onEvent(channel, fn)` and `offEvent(channel, fn?)` with `*` wildcard support, `44` Lua symbols) in `player.lua` and `global.lua`, automatic `GLOBAL` -> `PLAYER` forwarding of C++ `EmitLuaEvent` packets, and refactored `OpenMW_NativeBridge` to use `I.OpenMWNative.onEvent("custom_pong", ...)` as the primary reactive handshake.
 

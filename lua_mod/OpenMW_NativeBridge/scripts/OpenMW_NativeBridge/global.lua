@@ -135,7 +135,18 @@ return {
     interfaceName="OpenMWNative",
     interface=api,
     engineHandlers={
-        onInit=function() cmd("SYNC") end,
+        onInit=function()
+            cmd("SYNC")
+            local ok, I = pcall(require, 'openmw.interfaces')
+            if ok and I and I.Combat and I.Combat.addOnHitHandler then
+                I.Combat.addOnHitHandler(function(attack)
+                    if attack and attack.successful and api.getPluginValue("customPluginActive") == "1" then
+                        local dmg = (attack.damage and attack.damage.health) or 0
+                        api.sendPluginCommand("combat_hit", string.format("%.1f", tonumber(dmg) or 0))
+                    end
+                end)
+            end
+        end,
         onUpdate=function()
             for _, ev in ipairs(api.pollPluginEvents()) do
                 dispatchEvt(ev.channel, ev.payload)
