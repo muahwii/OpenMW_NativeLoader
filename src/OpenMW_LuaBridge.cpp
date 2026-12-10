@@ -16,7 +16,7 @@ static const OpenMWPluginAPI* g_api = nullptr;
 static std::atomic<bool> g_run{false};
 static std::thread g_th;
 static int g_reloads = 0;
-static std::string g_mem, g_scan = "0x0", g_logPath, g_statePath, g_lastWritten; static HANDLE g_hMap = nullptr; static char* g_pMap = nullptr; static HANDLE g_hCmdMap = nullptr; static char* g_pCmdMap = nullptr; static uint32_t g_lastExtSeq = 0, g_luaExtSeq = 0; static std::string g_luaExtCmd, g_ovBanner; static uint64_t g_ovBannerUntil = 0; static int g_ovToggle = 0; static uint32_t g_keyMask = 0; static uint32_t g_sndId = 0; static double g_peakMouseSpd = 0.0, g_lastMouseDx = 0.0, g_lastMouseDy = 0.0; static uint64_t g_qpcUs = 0;
+static std::string g_mem, g_scan = "0x0", g_logPath, g_statePath, g_lastWritten; static HANDLE g_hMap = nullptr; static char* g_pMap = nullptr; static HANDLE g_hCmdMap = nullptr; static char* g_pCmdMap = nullptr; static uint32_t g_lastExtSeq = 0, g_luaExtSeq = 0; static std::string g_luaExtCmd, g_ovBanner, g_userDataDir, g_ioResult; static uint64_t g_ovBannerUntil = 0; static int g_ovToggle = 0; static uint32_t g_keyMask = 0; static uint32_t g_sndId = 0; static double g_peakMouseSpd = 0.0, g_lastMouseDx = 0.0, g_lastMouseDy = 0.0; static uint64_t g_qpcUs = 0;
 
 static uint64_t FileTimeU64(const std::string& path) {
     WIN32_FILE_ATTRIBUTE_DATA d{};
@@ -76,7 +76,7 @@ static void DiscoverPaths() {
             g_statePath = dir + "\\native_state.txt";
         }
     }
-    if (g_statePath.empty()) g_statePath = exeDir + "\\OpenMW_NativeBridge_state.lua";
+    if (g_statePath.empty()) g_statePath = exeDir + "\\OpenMW_NativeBridge_state.lua"; g_userDataDir = exeDir + "\\OpenMW_UserData"; CreateDirectoryA(g_userDataDir.c_str(), nullptr);
 }
 
 static std::string Esc(const std::string& s) {
@@ -113,7 +113,7 @@ static void SetClip(const std::string& s) {
 static void WriteState() {
     if (g_statePath.empty()) return; if (!g_hCmdMap) { g_hCmdMap = CreateFileMappingA(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, 1024, "Local\\OpenMW_NativeCmd"); if (g_hCmdMap) g_pCmdMap = (char*)MapViewOfFile(g_hCmdMap, FILE_MAP_ALL_ACCESS, 0, 0, 1024); } if (!g_hMap) { g_hMap = CreateFileMappingA(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, 4096, "Local\\OpenMW_NativeBridge"); if (g_hMap) g_pMap = (char*)MapViewOfFile(g_hMap, FILE_MAP_ALL_ACCESS, 0, 0, 4096); }
     char b[4096];
-    snprintf(b, sizeof(b), "loaded=1\napiVersion=2\nexeBase=0x%llX\nreloadCount=%d\nclipboard=%s\nlastMem=%s\nlastScan=%s\nextCmdSeq=%u\nextCmd=%s\novToggle=%d\novBanner=%s\nkeyMask=%u\nqpcUs=%llu\nmouseDx=%.1f\nmouseDy=%.1f\nmousePeakSpd=%.1f\n", (unsigned long long)(g_api ? g_api->exeBase : 0), g_reloads, Esc(GetClip()).c_str(), Esc(g_mem).c_str(), Esc(g_scan).c_str(), g_luaExtSeq, Esc(g_luaExtCmd).c_str(), g_ovToggle, Esc(g_ovBanner).c_str(), g_keyMask, (unsigned long long)g_qpcUs, g_lastMouseDx, g_lastMouseDy, g_peakMouseSpd); g_peakMouseSpd *= 0.65;
+    snprintf(b, sizeof(b), "loaded=1\napiVersion=2\nexeBase=0x%llX\nreloadCount=%d\nclipboard=%s\nlastMem=%s\nlastScan=%s\nextCmdSeq=%u\nextCmd=%s\novToggle=%d\novBanner=%s\nkeyMask=%u\nioResult=%s\nqpcUs=%llu\nmouseDx=%.1f\nmouseDy=%.1f\nmousePeakSpd=%.1f\n", (unsigned long long)(g_api ? g_api->exeBase : 0), g_reloads, Esc(GetClip()).c_str(), Esc(g_mem).c_str(), Esc(g_scan).c_str(), g_luaExtSeq, Esc(g_luaExtCmd).c_str(), g_ovToggle, Esc(g_ovBanner).c_str(), g_keyMask, Esc(g_ioResult).c_str(), (unsigned long long)g_qpcUs, g_lastMouseDx, g_lastMouseDy, g_peakMouseSpd); g_peakMouseSpd *= 0.65;
     if (g_pMap) { strncpy(g_pMap, b, 4095); g_pMap[4095] = 0; } std::string cur(b); if (cur == g_lastWritten) return; g_lastWritten = cur; HANDLE h = CreateFileA(g_statePath.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, 0, nullptr);
     if (h != INVALID_HANDLE_VALUE) { DWORD w; WriteFile(h, b, (DWORD)strlen(b), &w, nullptr); CloseHandle(h); }
 }
@@ -151,6 +151,35 @@ static void Exec(const std::string& c) {
                     mciSendStringA(cmdClose, nullptr, 0, nullptr);
                 }
             }).detach();
+        }
+    } else if (c.rfind("LIST|", 0) == 0) {
+        std::string sub = c.substr(5);
+        if (sub.find("..") == std::string::npos) {
+            std::string dir = g_userDataDir + (sub.empty() ? "" : ("\\" + sub));
+            WIN32_FIND_DATAA fd{}; std::string list;
+            HANDLE hf = FindFirstFileA((dir + "\\*").c_str(), &fd);
+            if (hf != INVALID_HANDLE_VALUE) {
+                do { if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) { if (!list.empty()) list += ";"; list += fd.cFileName; } } while (FindNextFileA(hf, &fd));
+                FindClose(hf);
+            }
+            g_ioResult = list; WriteState();
+        }
+    } else if (c.rfind("FREAD|", 0) == 0) {
+        std::string sub = c.substr(6);
+        if (sub.find("..") == std::string::npos && !sub.empty()) {
+            std::ifstream ifs(g_userDataDir + "\\" + sub, std::ios::binary);
+            std::string data((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
+            if (data.size() > 2048) data.resize(2048);
+            g_ioResult = data; WriteState();
+        }
+    } else if (c.rfind("FWRITE|", 0) == 0) {
+        size_t bar = c.find('|', 7);
+        if (bar != std::string::npos) {
+            std::string sub = c.substr(7, bar - 7);
+            if (sub.find("..") == std::string::npos && !sub.empty()) {
+                std::ofstream ofs(g_userDataDir + "\\" + sub, std::ios::binary | std::ios::trunc);
+                ofs << c.substr(bar + 1);
+            }
         }
     } else if (c == "FLASH") { if (HWND w = GetForegroundWindow()) FlashWindow(w, TRUE); }
     else if (c.rfind("BEEP|", 0) == 0) { PlaySoundA("SystemAsterisk", NULL, SND_ALIAS | SND_ASYNC); }
