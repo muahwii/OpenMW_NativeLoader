@@ -1,6 +1,8 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include "openmw_native_api.h"
 
 static const OpenMWPluginAPI* g_api = nullptr;
@@ -16,9 +18,7 @@ static void OnCustomPing(const char* channel, const char* payload) {
         g_api->SetSharedState("customPluginPings", num);
         g_api->SetSharedState("customPluginLastReply", reply);
     }
-    if (g_api->apiVersion >= 5 && g_api->EmitLuaEvent) {
-        g_api->EmitLuaEvent("custom_pong", reply);
-    }
+    if (g_api->apiVersion >= 5 && g_api->EmitLuaEvent) g_api->EmitLuaEvent("custom_pong", reply);
 }
 
 static void OnCellChanged(const char*, const char* payload) {
@@ -33,10 +33,26 @@ static void OnCellChanged(const char*, const char* payload) {
 
 static void OnCombatHit(const char*, const char* payload) {
     if (!g_api) return;
-    int hits = (g_api->apiVersion >= 8 && g_api->IncrementPluginConfigInt) ? g_api->IncrementPluginConfigInt("CustomPluginTemplate", "combatHits", 1, 0) : 0;
-    char num[32]{}; snprintf(num, sizeof(num), "%d", hits);
-    if (g_api->SetSharedState) g_api->SetSharedState("customPluginHits", num);
-    if (g_api->EmitLuaEvent) g_api->EmitLuaEvent("combat_ack", payload ? payload : num);
+    int dmgInt = 0, lethal = 0;
+    if (payload) {
+        dmgInt = (int)(atof(payload) + 0.5);
+        if (const char* bar = strchr(payload, '|')) lethal = atoi(bar + 1);
+    }
+    int hits = g_api->IncrementPluginConfigInt ? g_api->IncrementPluginConfigInt("CustomPluginTemplate", "combatHits", 1, 0) : 0;
+    int totDmg = (dmgInt > 0 && g_api->IncrementPluginConfigInt) ? g_api->IncrementPluginConfigInt("CustomPluginTemplate", "totalDamage", dmgInt, 0) : 0;
+    int prevBest = g_api->GetPluginConfigInt ? g_api->GetPluginConfigInt("CustomPluginTemplate", "bestHit", 0) : 0;
+    int kills = g_api->GetPluginConfigInt ? g_api->GetPluginConfigInt("CustomPluginTemplate", "killCount", 0) : 0;
+    if (lethal > 0 && g_api->IncrementPluginConfigInt) kills = g_api->IncrementPluginConfigInt("CustomPluginTemplate", "killCount", 1, 0);
+    if (dmgInt > prevBest && g_api->SetPluginConfigInt) {
+        g_api->SetPluginConfigInt("CustomPluginTemplate", "bestHit", dmgInt);
+        if (g_api->EmitLuaEvent) { char m[96]{}; snprintf(m, sizeof(m), "NEW RECORD HIT: %d DMG!", dmgInt); g_api->EmitLuaEvent("milestone_reached", m); }
+    } else if (lethal > 0 && kills > 0 && (kills % 5) == 0 && g_api->EmitLuaEvent) {
+        char m[96]{}; snprintf(m, sizeof(m), "%d-KILL STREAK! (Total DMG: %d)", kills, totDmg); g_api->EmitLuaEvent("milestone_reached", m);
+    }
+    char hBuf[32]{}, kBuf[32]{}, bBuf[32]{};
+    snprintf(hBuf, sizeof(hBuf), "%d", hits); snprintf(kBuf, sizeof(kBuf), "%d", kills); snprintf(bBuf, sizeof(bBuf), "%d", dmgInt > prevBest ? dmgInt : prevBest);
+    if (g_api->SetSharedState) { g_api->SetSharedState("customPluginHits", hBuf); g_api->SetSharedState("customPluginKills", kBuf); g_api->SetSharedState("customPluginBestHit", bBuf); }
+    if (g_api->EmitLuaEvent) g_api->EmitLuaEvent("combat_ack", payload ? payload : hBuf);
 }
 
 extern "C" __declspec(dllexport) bool OpenMWPlugin_Init(const OpenMWPluginAPI* api) {
@@ -46,18 +62,17 @@ extern "C" __declspec(dllexport) bool OpenMWPlugin_Init(const OpenMWPluginAPI* a
     int pings = g_api->GetPluginConfigInt ? g_api->GetPluginConfigInt("CustomPluginTemplate", "pingCount", 0) : 0;
     int cells = g_api->GetPluginConfigInt ? g_api->GetPluginConfigInt("CustomPluginTemplate", "cellsVisited", 0) : 0;
     int hits = g_api->GetPluginConfigInt ? g_api->GetPluginConfigInt("CustomPluginTemplate", "combatHits", 0) : 0;
-    if (g_api->Log) g_api->Log("[CustomPlugin] Initialized SDK v%u (sessions=%d, pings=%d, cells=%d, hits=%d)", g_api->apiVersion, sessions, pings, cells, hits);
-    char sBuf[32]{}, pBuf[32]{}, cBuf[32]{}, hBuf[32]{};
-    snprintf(sBuf, sizeof(sBuf), "%d", sessions);
-    snprintf(pBuf, sizeof(pBuf), "%d", pings);
-    snprintf(cBuf, sizeof(cBuf), "%d", cells);
-    snprintf(hBuf, sizeof(hBuf), "%d", hits);
+    int kills = g_api->GetPluginConfigInt ? g_api->GetPluginConfigInt("CustomPluginTemplate", "killCount", 0) : 0;
+    int best = g_api->GetPluginConfigInt ? g_api->GetPluginConfigInt("CustomPluginTemplate", "bestHit", 0) : 0;
+    if (g_api->Log) g_api->Log("[CustomPlugin] Initialized SDK v%u (sessions=%d, hits=%d, kills=%d, best=%d)", g_api->apiVersion, sessions, hits, kills, best);
+    char sBuf[32]{}, pBuf[32]{}, cBuf[32]{}, hBuf[32]{}, kBuf[32]{}, bBuf[32]{};
+    snprintf(sBuf, sizeof(sBuf), "%d", sessions); snprintf(pBuf, sizeof(pBuf), "%d", pings);
+    snprintf(cBuf, sizeof(cBuf), "%d", cells); snprintf(hBuf, sizeof(hBuf), "%d", hits);
+    snprintf(kBuf, sizeof(kBuf), "%d", kills); snprintf(bBuf, sizeof(bBuf), "%d", best);
     if (g_api->SetSharedState) {
-        g_api->SetSharedState("customPluginActive", "1");
-        g_api->SetSharedState("customPluginSessions", sBuf);
-        g_api->SetSharedState("customPluginPings", pBuf);
-        g_api->SetSharedState("customPluginCells", cBuf);
-        g_api->SetSharedState("customPluginHits", hBuf);
+        g_api->SetSharedState("customPluginActive", "1"); g_api->SetSharedState("customPluginSessions", sBuf);
+        g_api->SetSharedState("customPluginPings", pBuf); g_api->SetSharedState("customPluginCells", cBuf);
+        g_api->SetSharedState("customPluginHits", hBuf); g_api->SetSharedState("customPluginKills", kBuf); g_api->SetSharedState("customPluginBestHit", bBuf);
     }
     if (g_api->RegisterCommandListener) {
         g_api->RegisterCommandListener("custom_ping", &OnCustomPing);
@@ -75,13 +90,7 @@ extern "C" __declspec(dllexport) void OpenMWPlugin_Shutdown() {
         g_api->UnregisterCommandListener("combat_hit");
     }
     if (g_api && g_api->SetSharedState) {
-        g_api->SetSharedState("customPluginActive", "");
-        g_api->SetSharedState("customPluginSessions", "");
-        g_api->SetSharedState("customPluginPings", "");
-        g_api->SetSharedState("customPluginCells", "");
-        g_api->SetSharedState("customPluginHits", "");
-        g_api->SetSharedState("customPluginLastCell", "");
-        g_api->SetSharedState("customPluginLastReply", "");
+        for (const char* k : {"customPluginActive","customPluginSessions","customPluginPings","customPluginCells","customPluginHits","customPluginKills","customPluginBestHit","customPluginLastCell","customPluginLastReply"}) g_api->SetSharedState(k, "");
     }
     if (g_api && g_api->Log) g_api->Log("[CustomPlugin] Unloaded cleanly.");
 }

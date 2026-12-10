@@ -132,7 +132,10 @@ local api = {
 local ui = require('openmw.ui')
 local input = require('openmw.input')
 local selfObj = require('openmw.self')
+local types = require('openmw.types')
 local lastCell = ""
+local hitstopTimer = 0
+local savedFpsCap = 0
 return { interfaceName="OpenMWNative", interface=api,
     eventHandlers = {
         OpenMWNative_PluginEvent = function(data)
@@ -149,19 +152,54 @@ return { interfaceName="OpenMWNative", interface=api,
             api.setOverlayBanner("Plugins Linked (#" .. tostring(cnt) .. "): " .. tostring(pay or "ok"), 2500)
         end)
         api.onEvent("combat_ack", function(pay)
-            api.rumble(0.35, 0.35, 80)
+            local dmg = tonumber(tostring(pay or "0"):match("^([%d%.]+)")) or 0
+            if dmg >= 15 then
+                savedFpsCap = api.getRenderMetrics().targetFps
+                api.setTargetFps(22)
+                hitstopTimer = 0.045
+                api.rumble(0.85, 0.85, 140)
+                api.beep(135, 45)
+            else
+                api.rumble(0.35, 0.35, 75)
+            end
         end)
+        api.onEvent("milestone_reached", function(pay)
+            api.beep(620, 60)
+            api.setOverlayBanner(tostring(pay or "MILESTONE!"), 3000)
+        end)
+        local okI, ifaces = pcall(require, 'openmw.interfaces')
+        if okI and ifaces and ifaces.Combat and ifaces.Combat.addOnHitHandler then
+            ifaces.Combat.addOnHitHandler(function(attack)
+                if attack and attack.successful and api.getPluginValue("customPluginActive") == "1" then
+                    local dmg = (attack.damage and attack.damage.health) or 0
+                    local hp = types.Actor.stats.dynamic.health(selfObj).current
+                    local lethal = (hp - dmg <= 0) and 1 or 0
+                    api.sendPluginCommand("combat_hit", string.format("%.1f|%d", tonumber(dmg) or 0, lethal))
+                end
+            end)
+        end
         if api.getPluginValue("customPluginActive") == "1" then
             api.sendPluginCommand("custom_ping", "bridge_init")
         end
     end,
-    onUpdate=function()
+    onUpdate=function(dt)
+        if hitstopTimer > 0 then
+            hitstopTimer = hitstopTimer - (dt or 0.016)
+            if hitstopTimer <= 0 then
+                hitstopTimer = 0
+                api.setTargetFps(savedFpsCap)
+            end
+        end
         local c = selfObj.cell
         local cname = c and (c.name ~= "" and c.name or c.region) or ""
         if cname ~= "" and cname ~= lastCell then
+            local first = (lastCell == "")
             lastCell = cname
             if api.getPluginValue("customPluginActive") == "1" then
                 api.sendPluginCommand("cell_changed", cname)
+                if not first then
+                    api.setOverlayBanner("Entering: " .. cname, 2000)
+                end
             end
         end
     end,

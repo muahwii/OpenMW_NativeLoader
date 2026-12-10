@@ -1,3 +1,6 @@
+## v1.50.0
+- **Tactile Gameplay Mechanics (45ms Impact Hitstop, Scaled Rumble, Killstreaks & Personal-Best Hit Records):** Added native 45ms hitstop (`setTargetFps(22)` -> restore) + heavy XInput rumble on `>=15` DMG strikes, persistent `totalDamage`, `bestHit`, and `killCount` tracking in `CustomPluginTemplate.ini`, `milestone_reached` celebratory HUD banners (`NEW RECORD HIT` / `5-KILL STREAK`), and cell-transition HUD banners.
+
 ## v1.49.0
 - **Live Gameplay Event Loop (`cell_changed` + `I.Combat.addOnHitHandler` + Dual HUD Gauges):** `player.lua` automatically reports cell transitions (`cell_changed`) and triggers XInput rumble on `combat_ack`, `global.lua` hooks `I.Combat.addOnHitHandler` to dispatch `combat_hit` packets to C++ plugins, `CustomPluginTemplate.dll` persists `cellsVisited` and `combatHits` counters in `CustomPluginTemplate.ini`, and `OpenMW_Overlay.dll` auto-binds Widget 2 to `Combat Hits`.
 
