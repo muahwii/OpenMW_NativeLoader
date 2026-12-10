@@ -16,7 +16,7 @@ static const OpenMWPluginAPI* g_api = nullptr;
 static std::atomic<bool> g_run{false};
 static std::thread g_th;
 static int g_reloads = 0;
-static std::string g_mem, g_scan = "0x0", g_logPath, g_statePath, g_lastWritten; static HANDLE g_hMap = nullptr; static char* g_pMap = nullptr; static HANDLE g_hCmdMap = nullptr; static char* g_pCmdMap = nullptr; static uint32_t g_lastExtSeq = 0, g_luaExtSeq = 0; static std::string g_luaExtCmd; static double g_peakMouseSpd = 0.0, g_lastMouseDx = 0.0, g_lastMouseDy = 0.0; static uint64_t g_qpcUs = 0;
+static std::string g_mem, g_scan = "0x0", g_logPath, g_statePath, g_lastWritten; static HANDLE g_hMap = nullptr; static char* g_pMap = nullptr; static HANDLE g_hCmdMap = nullptr; static char* g_pCmdMap = nullptr; static uint32_t g_lastExtSeq = 0, g_luaExtSeq = 0; static std::string g_luaExtCmd, g_ovBanner; static uint64_t g_ovBannerUntil = 0; static int g_ovToggle = 0; static double g_peakMouseSpd = 0.0, g_lastMouseDx = 0.0, g_lastMouseDy = 0.0; static uint64_t g_qpcUs = 0;
 
 static uint64_t FileTimeU64(const std::string& path) {
     WIN32_FILE_ATTRIBUTE_DATA d{};
@@ -113,7 +113,7 @@ static void SetClip(const std::string& s) {
 static void WriteState() {
     if (g_statePath.empty()) return; if (!g_hCmdMap) { g_hCmdMap = CreateFileMappingA(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, 1024, "Local\\OpenMW_NativeCmd"); if (g_hCmdMap) g_pCmdMap = (char*)MapViewOfFile(g_hCmdMap, FILE_MAP_ALL_ACCESS, 0, 0, 1024); } if (!g_hMap) { g_hMap = CreateFileMappingA(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, 4096, "Local\\OpenMW_NativeBridge"); if (g_hMap) g_pMap = (char*)MapViewOfFile(g_hMap, FILE_MAP_ALL_ACCESS, 0, 0, 4096); }
     char b[4096];
-    snprintf(b, sizeof(b), "loaded=1\napiVersion=2\nexeBase=0x%llX\nreloadCount=%d\nclipboard=%s\nlastMem=%s\nlastScan=%s\nextCmdSeq=%u\nextCmd=%s\nqpcUs=%llu\nmouseDx=%.1f\nmouseDy=%.1f\nmousePeakSpd=%.1f\n", (unsigned long long)(g_api ? g_api->exeBase : 0), g_reloads, Esc(GetClip()).c_str(), Esc(g_mem).c_str(), Esc(g_scan).c_str(), g_luaExtSeq, Esc(g_luaExtCmd).c_str(), (unsigned long long)g_qpcUs, g_lastMouseDx, g_lastMouseDy, g_peakMouseSpd); g_peakMouseSpd *= 0.65;
+    snprintf(b, sizeof(b), "loaded=1\napiVersion=2\nexeBase=0x%llX\nreloadCount=%d\nclipboard=%s\nlastMem=%s\nlastScan=%s\nextCmdSeq=%u\nextCmd=%s\novToggle=%d\novBanner=%s\nqpcUs=%llu\nmouseDx=%.1f\nmouseDy=%.1f\nmousePeakSpd=%.1f\n", (unsigned long long)(g_api ? g_api->exeBase : 0), g_reloads, Esc(GetClip()).c_str(), Esc(g_mem).c_str(), Esc(g_scan).c_str(), g_luaExtSeq, Esc(g_luaExtCmd).c_str(), g_ovToggle, Esc(g_ovBanner).c_str(), (unsigned long long)g_qpcUs, g_lastMouseDx, g_lastMouseDy, g_peakMouseSpd); g_peakMouseSpd *= 0.65;
     if (g_pMap) { strncpy(g_pMap, b, 4095); g_pMap[4095] = 0; } std::string cur(b); if (cur == g_lastWritten) return; g_lastWritten = cur; HANDLE h = CreateFileA(g_statePath.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, 0, nullptr);
     if (h != INVALID_HANDLE_VALUE) { DWORD w; WriteFile(h, b, (DWORD)strlen(b), &w, nullptr); CloseHandle(h); }
 }
@@ -132,7 +132,7 @@ static void Exec(const std::string& c) {
     if (c.rfind("CLIP|", 0) == 0) { SetClip(c.substr(5)); WriteState(); }
     else if (c == "SYNC") { DiscoverPaths(); WriteState(); }
     else if (c == "RELOAD") { g_reloads++; DiscoverPaths(); WriteState(); }
-    else if (c.rfind("LUA|", 0) == 0) { g_luaExtSeq++; g_luaExtCmd = c.substr(4); WriteState(); } else if (c == "FLASH") { if (HWND w = GetForegroundWindow()) FlashWindow(w, TRUE); }
+    else if (c.rfind("LUA|", 0) == 0) { g_luaExtSeq++; g_luaExtCmd = c.substr(4); WriteState(); } else if (c == "OV_TOGGLE") { g_ovToggle++; WriteState(); } else if (c.rfind("OV_BANNER|", 0) == 0) { int ms = 1500; const char* p2 = strchr(c.c_str() + 10, '|'); if (p2) { ms = atoi(c.c_str() + 10); g_ovBanner = std::string(p2 + 1); g_ovBannerUntil = GetTickCount64() + (uint64_t)(ms > 0 ? ms : 1500); WriteState(); } } else if (c == "FLASH") { if (HWND w = GetForegroundWindow()) FlashWindow(w, TRUE); }
     else if (c.rfind("BEEP|", 0) == 0) { PlaySoundA("SystemAsterisk", NULL, SND_ALIAS | SND_ASYNC); }
     else if (c.rfind("READMEM|", 0) == 0) {
         unsigned long long r = 0; size_t n = 4;
@@ -146,7 +146,7 @@ static void Exec(const std::string& c) {
 static void Loop() {
     LARGE_INTEGER off{}, qFreq{}, qPrev{}, qNow{}; QueryPerformanceFrequency(&qFreq); QueryPerformanceCounter(&qPrev); POINT ptPrev{}; GetCursorPos(&ptPrev); bool init = false; uint64_t tSync = 0;
     while (g_run.load()) {
-        QueryPerformanceCounter(&qNow); g_qpcUs = (uint64_t)((qNow.QuadPart * 1000000ULL) / (qFreq.QuadPart ? qFreq.QuadPart : 1)); double dtS = (double)(qNow.QuadPart - qPrev.QuadPart) / (double)(qFreq.QuadPart ? qFreq.QuadPart : 1); POINT ptCur{}; if (GetCursorPos(&ptCur) && dtS > 0.0005) { double dx = (double)(ptCur.x - ptPrev.x), dy = (double)(ptCur.y - ptPrev.y); double spd = sqrt(dx*dx + dy*dy) / dtS; g_lastMouseDx = dx; g_lastMouseDy = dy; if (spd > g_peakMouseSpd) g_peakMouseSpd = spd; ptPrev = ptCur; qPrev = qNow; } if (g_pCmdMap && g_pCmdMap[0]) { uint32_t seq = 0; const char* col = strchr(g_pCmdMap, ':'); if (col && sscanf(g_pCmdMap, "%u:", &seq) == 1 && seq != g_lastExtSeq) { g_lastExtSeq = seq; Exec(std::string(col + 1)); } } if (GetTickCount64() - tSync >= 100) { DiscoverPaths(); WriteState(); tSync = GetTickCount64(); }
+        QueryPerformanceCounter(&qNow); g_qpcUs = (uint64_t)((qNow.QuadPart * 1000000ULL) / (qFreq.QuadPart ? qFreq.QuadPart : 1)); double dtS = (double)(qNow.QuadPart - qPrev.QuadPart) / (double)(qFreq.QuadPart ? qFreq.QuadPart : 1); POINT ptCur{}; if (GetCursorPos(&ptCur) && dtS > 0.0005) { double dx = (double)(ptCur.x - ptPrev.x), dy = (double)(ptCur.y - ptPrev.y); double spd = sqrt(dx*dx + dy*dy) / dtS; g_lastMouseDx = dx; g_lastMouseDy = dy; if (spd > g_peakMouseSpd) g_peakMouseSpd = spd; ptPrev = ptCur; qPrev = qNow; } if (g_pCmdMap && g_pCmdMap[0]) { uint32_t seq = 0; const char* col = strchr(g_pCmdMap, ':'); if (col && sscanf(g_pCmdMap, "%u:", &seq) == 1 && seq != g_lastExtSeq) { g_lastExtSeq = seq; Exec(std::string(col + 1)); } } if (!g_ovBanner.empty() && GetTickCount64() >= g_ovBannerUntil) { g_ovBanner.clear(); WriteState(); } if (GetTickCount64() - tSync >= 100) { DiscoverPaths(); WriteState(); tSync = GetTickCount64(); }
         HANDLE h = CreateFileA(g_logPath.c_str(), GENERIC_READ, 7, nullptr, OPEN_EXISTING, 0, nullptr);
         if (h != INVALID_HANDLE_VALUE) {
             LARGE_INTEGER sz{};
