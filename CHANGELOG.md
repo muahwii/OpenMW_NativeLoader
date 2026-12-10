@@ -10,3 +10,6 @@
 
 ## v1.9.1 - 2026-12-10
 - Replaced 	hird_party/minhook gitlink with vendored C sources, updated uild.ps1 to build all plugins including examples/OpenMW_NativeExt.cpp, and removed local uild_and_test.ps1 from repo root.
+
+## v1.9.3 - 2026-12-10
+- Added exact OpenMW onFrame(dt) engine FPS reporting (engine_fps.txt with DWM fallback), 0-75 FPS sparkline scaling, F8 color theme cycling, and F9 corner snapping.
