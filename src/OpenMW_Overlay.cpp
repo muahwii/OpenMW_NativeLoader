@@ -11,7 +11,7 @@ static const OpenMWPluginAPI* g_api = nullptr;
 static std::atomic<bool> g_run{false}, g_visible{true}, g_mini{false};
 static std::atomic<int> g_themeIdx{0}, g_cornerIdx{0};
 static HANDLE g_th = nullptr; static HWND g_ovWnd = nullptr;
-static int g_lastOvTog = -1, g_ovPosX = 18, g_ovPosY = 18, g_fpsIdx = 0, g_vkTog = g_vkTog, g_vkThm = g_vkThm, g_vkCor = g_vkCor, g_vkMin = g_vkMin;
+static int g_lastOvTog = -1, g_ovPosX = 18, g_ovPosY = 18, g_fpsIdx = 0, g_vkTog = VK_F7, g_vkThm = VK_F8, g_vkCor = VK_F9, g_vkMin = VK_F10;
 static COLORREF g_accent = RGB(64, 180, 255); static double g_fpsHist[60]{};
 static const COLORREF kThemes[5] = { RGB(64,180,255), RGB(245,195,65), RGB(80,240,140), RGB(245,85,95), RGB(185,120,255) };
 static void GetCfgPath(char* out, size_t sz) { GetModuleFileNameA(nullptr, out, (DWORD)sz); if (char* sl = strrchr(out, 92)) strcpy(sl + 1, "OpenMW_Plugins\\overlay_config.ini"); }
@@ -58,7 +58,7 @@ static void RenderLayered(HWND hwnd, int x, int y, int W, int H, bool mini) {
         char mline[128]; snprintf(mline, sizeof(mline), "FPS:%4.0f | %4.0fpx/s | %dMB [F10]", fps, spd, ram);
         SetTextColor(mem, g_accent); TextOutA(mem, 8, 6, mline, (int)strlen(mline));
     } else {
-        SetTextColor(mem, g_accent); const char* hdr = "OpenMW_NativeLoader v1.13.0 [Hotkeys]"; TextOutA(mem, 10, 8, hdr, (int)strlen(hdr));
+        SetTextColor(mem, g_accent); const char* hdr = "OpenMW_NativeLoader v1.13.1 [Hotkeys]"; TextOutA(mem, 10, 8, hdr, (int)strlen(hdr));
         char line1[128], line2[128]; snprintf(line1, sizeof(line1), "FPS:%4.1f (%.1fms) | %dMB | Rel:%d", fps, fms, ram, rel); snprintf(line2, sizeof(line2), "Flick: %5.0f px/s (Peak %4.0f)", spd, holdSpd);
         SetTextColor(mem, RGB(230, 240, 250)); TextOutA(mem, 10, 28, line1, (int)strlen(line1)); TextOutA(mem, 10, 48, line2, (int)strlen(line2));
         const int bx = 250, bw = 134; int barW = (int)((spd > 4000.0 ? 4000.0 : spd) / 4000.0 * bw); int peakX = bx + (int)((holdSpd > 4000.0 ? 4000.0 : holdSpd) / 4000.0 * (bw - 2));
