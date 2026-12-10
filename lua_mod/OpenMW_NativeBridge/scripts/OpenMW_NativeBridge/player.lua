@@ -107,8 +107,22 @@ local api = {
 }
 local ui = require('openmw.ui')
 local input = require('openmw.input')
-return { interfaceName="OpenMWNative", interface=api, engineHandlers={
-    onInit=function() cmd("SYNC") end,
+return { interfaceName="OpenMWNative", interface=api,
+    eventHandlers = {
+        OpenMWNative_PluginEvent = function(data)
+            if type(data) == "table" and data.channel == "custom_pong" then
+                local cnt = api.incrementPluginConfigInt("OpenMW_NativeBridge", "linkedHandshakes", 1, 0)
+                api.setOverlayBanner("Plugins Linked (#" .. tostring(cnt) .. "): " .. tostring(data.payload or "ok"), 2500)
+            end
+        end
+    },
+    engineHandlers={
+    onInit=function()
+        cmd("SYNC")
+        if api.getPluginValue("customPluginActive") == "1" then
+            api.sendPluginCommand("custom_ping", "bridge_init")
+        end
+    end,
     onKeyPress=function(k)
         if k.code == input.KEY.F8 then
             local x=st(); api.beep(780,75)
@@ -117,8 +131,13 @@ return { interfaceName="OpenMWNative", interface=api, engineHandlers={
     end,
     onConsoleCommand=function(mode, c)
         if c == "omwse_diag" then
+            if api.getPluginValue("customPluginActive") == "1" then
+                api.sendPluginCommand("custom_ping", "diag_ping")
+            end
             local x=st(); local w=api.getWindowMetrics(); local sys=api.getSystemStats()
-            local msg=string.format("[OpenMW_NativeLoader v1.5] Loaded=%s Base=%s Res=%dx%d Focused=%s RAM=%dMB", tostring(x.loaded), tostring(x.exeBase), w.width, w.height, tostring(w.focused), sys.ramMB)
+            local sess = api.getPluginValue("customPluginSessions")
+            local pings = api.getPluginValue("customPluginPings")
+            local msg=string.format("[OpenMW_NativeLoader v1.47.0] Loaded=%s Base=%s Res=%dx%d RAM=%dMB Sessions=%s Pings=%s", tostring(x.loaded), tostring(x.exeBase), w.width, w.height, sys.ramMB, sess ~= "" and sess or "0", pings ~= "" and pings or "0")
             ui.showMessage(msg); api.setOverlayBanner("DIAGNOSTIC OK - " .. sys.ramMB .. "MB RAM", 2500)
         end
     end

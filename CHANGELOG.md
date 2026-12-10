@@ -1,3 +1,6 @@
+## v1.47.0
+- **Unified Cross-Plugin Loop (`CustomPluginTemplate.dll` ? `OpenMW_NativeBridge` ? `OpenMW_Overlay.dll`):** `player.lua` now automatically dispatches `custom_ping` on `onInit` when `CustomPluginTemplate.dll` is active, listens for `custom_pong` via `OpenMWNative_PluginEvent` to increment `linkedHandshakes` in `OpenMW_NativeBridge.ini` and display a confirmation HUD banner, and `OpenMW_Overlay.dll` auto-binds its primary widget bar to `Plugin Pings` (`customPluginPings`) when `widgetKey` is unset.
+
 ## v1.46.0
 - **Active SDK v8 `CustomPluginTemplate.dll` Demo & Deployment:** Upgraded `examples/CustomPluginTemplate.cpp` to track persistent `sessionCount` and `pingCount` counters in `OpenMW_Plugins\CustomPluginTemplate.ini` via `IncrementPluginConfigInt`, publish live counters (`customPluginSessions`, `customPluginPings`) to `PluginState`, emit `pong#<count>:<payload>` events, and deploy `CustomPluginTemplate.dll` into `OpenMW_Plugins\`.
 
