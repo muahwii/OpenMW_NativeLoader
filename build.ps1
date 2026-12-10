@@ -1,7 +1,14 @@
-param([switch]$Deploy, [switch]$Clean, [switch]$Package)
+param([switch]$Deploy, [switch]$Clean, [switch]$Package, [string]$BumpVersion)
+if ($BumpVersion -match '^\d+\.\d+\.\d+$') {
+    $c = $BumpVersion.Replace('.', ',')
+    (Get-Content src\version_info.rc -Raw) -replace '\d+,\d+,\d+,0', "$c,0" -replace '\d+\.\d+\.\d+\.0', "$BumpVersion.0" | Set-Content src\version_info.rc -NoNewline
+    (Get-Content src\OpenMW_Overlay.cpp -Raw) -replace 'v\d+\.\d+\.\d+', "v$BumpVersion" | Set-Content src\OpenMW_Overlay.cpp -NoNewline
+    (Get-Content README.md -Raw) -replace 'v\d+\.\d+\.\d+', "v$BumpVersion" | Set-Content README.md -NoNewline
+    Write-Host "Bumped version to v$BumpVersion"
+}
 if ($Clean -and (Test-Path dist)) { Remove-Item dist -Recurse -Force }
 New-Item -ItemType Directory -Path dist\examples -Force | Out-Null
-$res = @(); if (Get-Command windres -ErrorAction SilentlyContinue) { & windres src\version_info.rc -O coff -o dist\version_info.res; if ($LASTEXITCODE -eq 0) { $res = @("dist\version_info.res") }  }
+$res = @(); if (Get-Command windres -ErrorAction SilentlyContinue) { & windres src\version_info.rc -O coff -o dist\version_info.res; if ($LASTEXITCODE -eq 0) { $res = @("dist\version_info.res") } }
 $flags = @("-O2", "-shared", "-std=c++20", "-Wall", "-Wextra", "-Werror", "-Isrc", "-static-libgcc", "-static-libstdc++")
 & x86_64-w64-mingw32-g++ @flags src\version.cpp src\version.def @res -o dist\version.dll; if ($LASTEXITCODE -ne 0) { exit 1 }
 & x86_64-w64-mingw32-g++ @flags src\OpenMW_LuaBridge.cpp @res -o dist\OpenMW_LuaBridge.dll -lxinput -lwinmm; if ($LASTEXITCODE -ne 0) { exit 1 }
