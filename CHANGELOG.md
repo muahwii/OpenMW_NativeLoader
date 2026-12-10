@@ -40,3 +40,6 @@
 
 ## v1.10.1 - 2026-12-10
 - Upgraded .github/workflows/build.yml to package OpenMW_NativeLoader-win64.zip (with OpenMW_Plugins\, examples\, and lua_mod\) and automatically publish GitHub Releases on * tags.
+
+## v1.10.2 - 2026-12-10
+- Deduplicated src/OpenMW_Overlay.cpp and merged examples\ + dist\examples\*.dll cleanly in .github/workflows/build.yml.
