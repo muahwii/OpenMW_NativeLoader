@@ -1,3 +1,6 @@
+## v1.19.0 - 2026-12-10
+- Added automated SDK symbol & changelog verification gates to uild.ps1 -Package (checking all OpenMWPluginAPI C++ members and I.OpenMWNative Lua methods against API_REFERENCE.md), expanded API_REFERENCE.md with full reference tables, and added examples/build_example.ps1 starter script.
+
 ## v1.18.0 - 2026-12-10
 - Synced `CHANGELOG.md` and `API_REFERENCE.md` through `v1.18.0` (covering `overlay_config.ini` hotkeys, `sdk/openmw_native_api.h`, `SHA256SUMS.txt` verification, and `build.ps1` flags) and upgraded `.github/workflows/build.yml` actions off Node.js 20.
 

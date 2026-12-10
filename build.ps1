@@ -4,6 +4,7 @@ if ($BumpVersion -match '^\d+\.\d+\.\d+$') {
     (Get-Content src\version_info.rc -Raw) -replace '\d+,\d+,\d+,0', "$c,0" -replace '\d+\.\d+\.\d+\.0', "$BumpVersion.0" | Set-Content src\version_info.rc -NoNewline
     (Get-Content src\OpenMW_Overlay.cpp -Raw) -replace 'v\d+\.\d+\.\d+', "v$BumpVersion" | Set-Content src\OpenMW_Overlay.cpp -NoNewline
     (Get-Content README.md -Raw) -replace 'v\d+\.\d+\.\d+', "v$BumpVersion" | Set-Content README.md -NoNewline
+    (Get-Content API_REFERENCE.md -Raw) -replace 'v\d+\.\d+\.\d+', "v$BumpVersion" | Set-Content API_REFERENCE.md -NoNewline
     Write-Host "Bumped version to v$BumpVersion"
 }
 if ($Clean -and (Test-Path dist)) { Remove-Item dist -Recurse -Force }
@@ -18,9 +19,20 @@ if (Test-Path "examples\OpenMW_NativeExt.cpp") {
 }
 Get-ChildItem dist -Recurse -Filter *.dll | ForEach-Object { $h=(Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(); "$h  $($_.Name) ($($_.Length) B)" } | Tee-Object -FilePath dist\SHA256SUMS.txt
 if ($Package) {
+    $ver = if ((Get-Content README.md -Raw) -match 'v(\d+\.\d+\.\d+)') { $Matches[1] } else { "" }
+    $apiDoc = Get-Content API_REFERENCE.md -Raw
+    $chgDoc = Get-Content CHANGELOG.md -Raw
+    if ($ver -and ($chgDoc -notmatch "(?m)^## v$([regex]::Escape($ver))\b")) { Write-Error "CHANGELOG.md is missing an entry for v$ver"; exit 1 }
+    if ($ver -and ($apiDoc -notmatch "\bv$([regex]::Escape($ver))\b")) { Write-Error "API_REFERENCE.md version does not match v$ver"; exit 1 }
+    $cppSyms = [regex]::Matches((Get-Content src\openmw_native_api.h -Raw), '(?:\(\*|\b)([A-Za-z_]\w*)\s*(?:\)|;)') | ForEach-Object { $_.Groups[1].Value } | Where-Object { $_ -notin @('uint32_t','uintptr_t','size_t','void','bool','const','char','fmt','pattern','targetAddr','detourFn','outTrampoline','stealBytes','trampoline','OpenMWPluginAPI','OpenMWPluginInitFn','OpenMWPluginShutdownFn','api') } | Select-Object -Unique
+    $luaBlock = if ((Get-Content lua_mod\OpenMW_NativeBridge\scripts\OpenMW_NativeBridge\player.lua -Raw) -match '(?s)local api = \{(.*?)\n\}') { $Matches[1] } else { "" }
+    $luaSyms = [regex]::Matches($luaBlock, '(?m)^\s{4}([A-Za-z_]\w*)\s*=') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique
+    $missing = @($cppSyms + $luaSyms | Where-Object { $apiDoc -notmatch "\b$([regex]::Escape($_))\b" })
+    if ($missing.Count -gt 0) { Write-Error "API_REFERENCE.md is missing symbols: $($missing -join ', ')"; exit 1 }
+    Write-Host "Verified docs & changelog for v$ver ($($cppSyms.Count) C++ symbols, $($luaSyms.Count) Lua symbols)"
     if (Test-Path dist\pkg) { Remove-Item dist\pkg -Recurse -Force }
     New-Item -ItemType Directory -Path dist\pkg\OpenMW_Plugins, dist\pkg\sdk, dist\pkg\examples -Force | Out-Null
-    Copy-Item dist\version.dll, dist\SHA256SUMS.txt, README.md, API_REFERENCE.md, LICENSE dist\pkg\
+    Copy-Item dist\version.dll, dist\SHA256SUMS.txt, README.md, API_REFERENCE.md, CHANGELOG.md, LICENSE dist\pkg\
     Copy-Item src\openmw_native_api.h dist\pkg\sdk\
     Copy-Item dist\OpenMW_LuaBridge.dll, dist\OpenMW_Overlay.dll dist\pkg\OpenMW_Plugins\
     Copy-Item lua_mod dist\pkg\ -Recurse

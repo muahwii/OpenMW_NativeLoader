@@ -1,10 +1,10 @@
-# OpenMW_NativeLoader API Reference (v1.18.0)
+# OpenMW_NativeLoader API Reference (v1.19.0)
 
 Build native Windows x64 C++20 plugins and two-way OpenMW-Lua integrations without modifying or recompiling `openmw.exe`.
 
 ## 1. OpenMW-Lua Interface (`I.OpenMWNative`)
 
-Enable `OpenMW_NativeBridge` in Mod Organizer 2, then import `openmw.interfaces`. Always guard calls with `if I.OpenMWNative then` so your mod degrades gracefully if `version.dll` is not installed:
+Enable `OpenMW_NativeBridge` in Mod Organizer 2, then import `openmw.interfaces`. Always guard calls with `if I.OpenMWNative then` so your mod degrades gracefully when `version.dll` is not installed:
 
 ```lua
 local I = require("openmw.interfaces")
@@ -21,18 +21,43 @@ return {
 }
 ```
 
-### Telemetry, Overlay HUD & Hardware APIs
-- `I.OpenMWNative.version` / `I.OpenMWNative.isLoaded()` / `I.OpenMWNative.getExeBase()` / `I.OpenMWNative.getQpcMicros()`
-- `I.OpenMWNative.getMouseVelocity()` -> `{ dx, dy, peakSpeed }` (`px/s`)
-- `I.OpenMWNative.getWindowMetrics()` -> `{ width, height, focused }` / `I.OpenMWNative.getSystemStats()` -> `{ ramMB, reloadCount }`
-- `I.OpenMWNative.toggleOverlay()` / `I.OpenMWNative.setOverlayBanner(text, ms)` / `I.OpenMWNative.setOverlayConfig(x, y, hexRgb)`
-- `I.OpenMWNative.beep(hz, ms)` / `I.OpenMWNative.playSoundFile(path, vol)` / `I.OpenMWNative.rumble(l, r, ms)` / `I.OpenMWNative.flashWindow()`
-- `I.OpenMWNative.isKeyDown(keyName)` / `I.OpenMWNative.getClipboard()` / `I.OpenMWNative.setClipboard(text)`
-- `I.OpenMWNative.requestListFiles(dir)` / `I.OpenMWNative.requestReadFile(path)` / `I.OpenMWNative.writeTextFile(path, text)` / `I.OpenMWNative.getIoResult()`
-- `I.OpenMWNative.reloadBridge()` / `I.OpenMWNative.reloadPlugins()`
+### Complete `I.OpenMWNative` Reference (`player.lua` / `global.lua`)
+
+| Category | Member | Signature / Return | Description |
+| :--- | :--- | :--- | :--- |
+| **Status & State** | `version` | `number` (`2`) | Bridge interface version. |
+| | `isLoaded()` | `-> boolean` | Returns `true` when `OpenMW_LuaBridge.dll` is active. |
+| | `getState()` | `-> table` | Returns the raw key-value bridge state table. |
+| | `getExeBase()` | `-> string` | Hex base address of `openmw.exe` (e.g. `"0x7FF6..."`). |
+| | `getQpcMicros()` | `-> number` | High-resolution `QueryPerformanceCounter` microseconds. |
+| **Telemetry & Perf** | `getMouseVelocity()` | `-> { dx, dy, peakSpeed }` | Raw cursor delta and peak flick velocity (`px/s`). |
+| | `getWindowMetrics()` | `-> { width, height, focused }` | OpenMW client dimensions and foreground focus state. |
+| | `getSystemStats()` | `-> { ramMB, reloadCount }` | Process working-set RAM (`MB`) and reload counter. |
+| | `getRenderMetrics()` | `-> { fps, frameMs, frames, targetFps }` | Live frame rate, frame time (`ms`), total frames, and FPS cap. |
+| | `setTargetFps(fps)` | `fps: number` | Sets native frame-rate cap (`0` = uncapped). |
+| **Overlay HUD** | `toggleOverlay()` | `()` | Toggles `OpenMW_Overlay.dll` visibility (`OV_TOGGLE`). |
+| | `setOverlayBanner(txt, ms)` | `txt: string, ms?: number` | Displays a timed alert banner on the HUD (`OV_BANNER`). |
+| | `setOverlayConfig(x, y, hexRgb)` | `x, y: number, hexRgb: string` | Moves HUD offset and sets hex RGB accent (`OV_CFG`). |
+| **Hardware & OS** | `beep(f, ms)` | `f?: number, ms?: number` | Plays a Win32 tone (`hz`, duration `ms`). |
+| | `playSoundFile(path, vol)` | `path: string, vol?: number` | Plays external audio via MCI (`vol` `0.0`–`1.0`). |
+| | `rumble(l, r, ms)` | `l, r?: number, ms?: number` | Triggers XInput controller vibration (`0.0`–`1.0`). |
+| | `flashWindow()` | `()` | Flashes the OpenMW taskbar icon when unfocused. |
+| | `isKeyDown(name)` | `name: string -> boolean` | Polls async key state (e.g. `"F7"`, `"SHIFT"`, `"SPACE"`). |
+| | `getClipboard()` | `-> string` | Reads current Windows clipboard text. |
+| | `setClipboard(t)` | `t: string` | Writes single-line text to the Windows clipboard. |
+| **Sandboxed File I/O** | `requestListFiles(subDir)` | `subDir?: string` | Lists files under `OpenMW_UserData\<subDir>`. |
+| | `requestReadFile(relPath)` | `relPath: string` | Reads a text file from `OpenMW_UserData\<relPath>`. |
+| | `writeTextFile(relPath, text)` | `relPath, text: string` | Writes text to `OpenMW_UserData\<relPath>`. |
+| | `getIoResult()` | `-> string` | Returns the latest `LIST` or `FREAD` payload. |
+| | `parsePresetText(raw)` | `raw: string -> table` | Parses `key=value` config text into typed Lua values. |
+| **Memory & Reload** | `requestReadBytes(rva, len)` | `rva: string\|number, len?: number` | Requests a safe read of `len` bytes at module RVA. |
+| | `requestScan(pat)` | `pat: string` | Scans `openmw.exe` for an IDA-style byte signature. |
+| | `getExternalCommand()` | `-> seq, cmd` | Polls external IPC command sequence and payload. |
+| | `reloadBridge()` | `()` | Re-syncs bridge state files (`RELOAD`). |
+| | `reloadPlugins()` | `()` | Triggers plugin discovery and shadow-copy reload (`RELOAD_DLLS`). |
 
 ### Overlay HUD Configuration (`OpenMW_Plugins\overlay_config.ini`)
-Created automatically next to `OpenMW_Overlay.dll` and persisted whenever you toggle HUD settings. Virtual-key codes use standard Win32 hex values (`0x01`–`0xFE`):
+Created automatically next to `OpenMW_Overlay.dll` and persisted whenever HUD controls are toggled. Virtual-key codes use standard Win32 hex values (`0x01`–`0xFE`):
 
 ```ini
 visible=1
@@ -52,27 +77,50 @@ keyMini=0x79
 
 ## 2. Writing a Native C++20 Plugin (`sdk/openmw_native_api.h`)
 
-Release archives include `sdk\openmw_native_api.h` (sourced from `src\openmw_native_api.h`). Drop any compiled DLL exporting `OpenMWPlugin_Init` and `OpenMWPlugin_Shutdown` into `OpenMW_Plugins\`. Plugins are shadow-copied on load and hot-reload live when recompiled.
+Release archives include `sdk\openmw_native_api.h` (`OPENMW_NATIVE_API_VERSION 2`). Place any compiled x64 DLL exporting `OpenMWPlugin_Init` and `OpenMWPlugin_Shutdown` into `OpenMW_Plugins\`. Plugins are shadow-copied on load so you can recompile and hot-reload live.
+
+### `OpenMWPluginAPI` Struct Reference
+
+| Field / Function | Type / Signature | Description |
+| :--- | :--- | :--- |
+| `apiVersion` | `uint32_t` | Loader SDK version (`2` for `OPENMW_NATIVE_API_VERSION`). |
+| `exeBase` | `uintptr_t` | Runtime base address of `openmw.exe` in memory. |
+| `exeSize` | `size_t` | Image size of `openmw.exe` (`SizeOfImage`). |
+| `Log` | `void (*)(const char* fmt, ...)` | Thread-safe printf logger writing to `OpenMW_NativeLoader.log`. |
+| `FindPattern` | `uintptr_t (*)(const char* pattern)` | Scans `openmw.exe` for an IDA-style byte pattern (e.g. `"48 8B 05 ? ? ? ?"`). |
+| `HookFunction` | `bool (*)(uintptr_t targetAddr, void* detourFn, void** outTrampoline, size_t stealBytes)` | Installs an x64 inline detour and writes a callable trampoline. |
+| `UnhookFunction` | `bool (*)(uintptr_t targetAddr, void* trampoline, size_t stealBytes)` | Restores original bytes and frees the trampoline. |
+
+### Minimal C++20 Plugin (`examples/CustomPluginTemplate.cpp`)
 
 ```cpp
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
 #include "openmw_native_api.h"
 
 static const OpenMWPluginAPI* g_api = nullptr;
 
 extern "C" __declspec(dllexport) bool OpenMWPlugin_Init(const OpenMWPluginAPI* api) {
     g_api = api;
-    g_api->Log("[MyPlugin] Loaded at base=0x%llX", (unsigned long long)api->exeBase);
+    if (!g_api) return false;
+    if (g_api->Log) {
+        g_api->Log("[CustomPlugin] Loaded! exeBase=0x%llX exeSize=%zu",
+            (unsigned long long)g_api->exeBase, g_api->exeSize);
+    }
     return true;
 }
 
 extern "C" __declspec(dllexport) void OpenMWPlugin_Shutdown() {
-    if (g_api) g_api->Log("[MyPlugin] Unloaded.");
+    if (g_api && g_api->Log) {
+        g_api->Log("[CustomPlugin] Unloaded cleanly.");
+    }
 }
 ```
 
-Compile with MinGW-w64:
+Compile from the extracted release archive using `examples\build_example.ps1` or directly with MinGW-w64:
+
 ```powershell
-x86_64-w64-mingw32-g++ -O2 -shared -std=c++20 MyPlugin.cpp -Isdk -o OpenMW_Plugins\MyPlugin.dll -static-libgcc -static-libstdc++
+x86_64-w64-mingw32-g++ -O2 -shared -std=c++20 -Wall -Wextra -Werror CustomPluginTemplate.cpp -Isdk -o OpenMW_Plugins\CustomPluginTemplate.dll -static-libgcc -static-libstdc++
 ```
 
 ## 3. Building, Packaging & Verifying Checksums (`build.ps1`)
@@ -84,9 +132,9 @@ Build from source using PowerShell and MinGW-w64 (`-std=c++20 -Wall -Wextra -Wer
 ```
 
 - `-Clean`: Removes `dist\` before compiling.
-- `-Package`: Compiles PE version resources (`windres.exe`), builds all DLLs, generates `dist\SHA256SUMS.txt`, and bundles `dist\OpenMW_NativeLoader-win64.zip` (containing `version.dll`, `OpenMW_Plugins\`, `lua_mod\`, `sdk\openmw_native_api.h`, `examples\`, and `SHA256SUMS.txt`).
+- `-Package`: Compiles PE version resources (`windres.exe`), builds all DLLs, verifies that `CHANGELOG.md` and `API_REFERENCE.md` match the active version and cover every symbol in `openmw_native_api.h` and `player.lua`, generates `dist\SHA256SUMS.txt`, and bundles `dist\OpenMW_NativeLoader-win64.zip`.
 - `-Deploy`: Copies built binaries to both `C:\OpenMW 0.51.0` and the MO2 mod mirror folder.
-- `-BumpVersion <X.Y.Z>`: Updates `src\version_info.rc`, `src\OpenMW_Overlay.cpp`, and `README.md` to `vX.Y.Z` before building.
+- `-BumpVersion <X.Y.Z>`: Updates `src\version_info.rc`, `src\OpenMW_Overlay.cpp`, `README.md`, and `API_REFERENCE.md` to `vX.Y.Z` before building.
 
 ### Verifying Release Integrity (`SHA256SUMS.txt`)
 Every build and GitHub release includes `SHA256SUMS.txt`. Verify extracted DLLs in PowerShell:
