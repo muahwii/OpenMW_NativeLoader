@@ -42,7 +42,28 @@ local api = {
             if fn == nil or list[i] == fn then table.remove(list, i) end
         end
     end,
-    version = 11,
+    version = 12,
+    spawnPhysicsBody = function(id, x, y, z, vx, vy, vz, grav, groundZ)
+        local tag = tostring(id or "proj"):gsub("[^%w_-]", "")
+        api.sendPluginCommand("PHYS_SPAWN", string.format("%s|%.1f|%.1f|%.1f|%.1f|%.1f|%.1f|%.1f|%.1f",
+            tag, tonumber(x) or 0, tonumber(y) or 0, tonumber(z) or 120,
+            tonumber(vx) or 0, tonumber(vy) or 450, tonumber(vz) or 220,
+            tonumber(grav) or -680, tonumber(groundZ) or 0))
+    end,
+    applyPhysicsImpulse = function(id, ix, iy, iz)
+        local tag = tostring(id or "proj"):gsub("[^%w_-]", "")
+        api.sendPluginCommand("PHYS_IMPULSE", string.format("%s|%.1f|%.1f|%.1f", tag, tonumber(ix) or 0, tonumber(iy) or 0, tonumber(iz) or 0))
+    end,
+    getPhysicsSnapshot = function()
+        local x = st()
+        return {
+            active = (x.physEngineActive == "1"),
+            hz = tonumber(x.physEngineHz) or 0,
+            bodies = tonumber(x.physBodies) or 0,
+            stepUs = tonumber(x.physStepUs) or 0,
+            radar = tostring(x.physRadar or "")
+        }
+    end,
     execLua = function(code)
         local src = tostring(code or "")
         if src == "" then return "ERR: empty code" end
@@ -242,6 +263,10 @@ return { interfaceName="OpenMWNative", interface=api,
         api.onEvent("lua_eval", function(pay)
             api.execLua(pay)
         end)
+        api.onEvent("physics_impact", function(pay)
+            api.rumble(0.4, 0.4, 70)
+            api.setOverlayBanner("Physics Impact: " .. tostring(pay or ""), 1600)
+        end)
         api.onEvent("milestone_reached", function(pay)
             api.beep(620, 60)
             api.setOverlayBanner(tostring(pay or "MILESTONE!"), 3000)
@@ -286,6 +311,11 @@ return { interfaceName="OpenMWNative", interface=api,
                     api.setOverlayBanner("Entering: " .. cname, 2000)
                 end
             end
+        end
+        if selfObj and selfObj.position and api.getPluginValue("physEngineActive") == "1" then
+            local p = selfObj.position
+            local yaw = selfObj.rotation and selfObj.rotation:getYaw() or 0
+            api.sendPluginCommand("PHYS_PLAYER", string.format("%.1f|%.1f|%.1f|%.2f", p.x, p.y, p.z, yaw))
         end
         api.endProfile("OpenMW_NativeBridge.onUpdate")
     end,

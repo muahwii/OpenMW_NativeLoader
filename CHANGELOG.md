@@ -1,3 +1,6 @@
+## v2.4.0
+- **120 Hz Native C++20 Physics & Spatial Radar Engine (`OpenMW_PhysicsEngine.dll` ? SDK v12, 54 Lua Symbols):** Added multi-threaded 120 Hz rigid-body ballistic trajectory & collision solver (`PHYS_SPAWN`, `PHYS_IMPULSE`, `PHYS_PLAYER`, `PHYS_CLEAR`), Lua APIs (`spawnPhysicsBody`, `applyPhysicsImpulse`, `getPhysicsSnapshot`), `physics_impact` event callbacks, and live spatial radar telemetry (`physRadar`, `physBodies`, `physStepUs`) in `Local\OpenMW_PluginState`.
+
 ## v2.3.0
 - **SDK v11 (`OPENMW_NATIVE_API_VERSION 11`, 25 C++ symbols, 51 Lua symbols) ? Live Runtime Lua Hot-Patching & REPL:** Added `I.OpenMWNative.execLua(code)` with sandboxed `PLAYER`/`GLOBAL` environment access (`I`, `api`, `ui`, `self`, `types`), wired `LUA_EXEC|<code>` shared-memory command routing through `CustomPluginTemplate.dll` -> `OpenMW_LuaBridge.dll`, and published live evaluation results (`lastLuaEval`) back to `Local\OpenMW_PluginState`.
 

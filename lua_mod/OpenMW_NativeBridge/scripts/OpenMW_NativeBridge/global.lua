@@ -44,7 +44,28 @@ local api = {
             if fn == nil or list[i] == fn then table.remove(list, i) end
         end
     end,
-    version = 11,
+    version = 12,
+    spawnPhysicsBody = function(id, x, y, z, vx, vy, vz, grav, groundZ)
+        local tag = tostring(id or "proj"):gsub("[^%w_-]", "")
+        api.sendPluginCommand("PHYS_SPAWN", string.format("%s|%.1f|%.1f|%.1f|%.1f|%.1f|%.1f|%.1f|%.1f",
+            tag, tonumber(x) or 0, tonumber(y) or 0, tonumber(z) or 120,
+            tonumber(vx) or 0, tonumber(vy) or 450, tonumber(vz) or 220,
+            tonumber(grav) or -680, tonumber(groundZ) or 0))
+    end,
+    applyPhysicsImpulse = function(id, ix, iy, iz)
+        local tag = tostring(id or "proj"):gsub("[^%w_-]", "")
+        api.sendPluginCommand("PHYS_IMPULSE", string.format("%s|%.1f|%.1f|%.1f", tag, tonumber(ix) or 0, tonumber(iy) or 0, tonumber(iz) or 0))
+    end,
+    getPhysicsSnapshot = function()
+        local x = st()
+        return {
+            active = (x.physEngineActive == "1"),
+            hz = tonumber(x.physEngineHz) or 0,
+            bodies = tonumber(x.physBodies) or 0,
+            stepUs = tonumber(x.physStepUs) or 0,
+            radar = tostring(x.physRadar or "")
+        }
+    end,
     execLua = function(code)
         local src = tostring(code or "")
         if src == "" then return "ERR: empty code" end
