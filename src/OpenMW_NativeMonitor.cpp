@@ -24,8 +24,8 @@ int main() {
             if (strncmp(prev, pView, 4095) != 0) {
                 strncpy(prev, pView, 4095);
                 prev[4095] = 0;
-                system("cls");
-                printf("=== OpenMW_NativeLoader Shared Memory Monitor (LIVE) ===\n\n%s\n------------------------------------------------------------\n(Updating from RAM at 60Hz - Press Ctrl+C to exit)\n", prev);
+                COORD pos{0, 0}; SetConsoleCursorPosition(GetStdHandle(STD_OUTPUT_HANDLE), pos);
+                printf("=== OpenMW_NativeLoader Shared Memory Monitor (LIVE) ===\n\n%s\n------------------------------------------------------------\n(Updating from RAM at 60Hz - Press Ctrl+C to exit)          \n\n\n\n", prev);
             }
         }
         Sleep(16);
