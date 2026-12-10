@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <initializer_list>
 #include "openmw_native_api.h"
 
 static const OpenMWPluginAPI* g_api = nullptr;

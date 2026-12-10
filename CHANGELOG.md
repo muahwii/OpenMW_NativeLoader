@@ -1,3 +1,7 @@
+## v2.11.0
+- Added `examples/new_plugin.ps1` one-command C++20 SDK v14 plugin scaffolder (`-Name`, `-OutDir`, `-Compile`, `-InstallDir`) with built-in `RegisterCommandListener`, `RegisterNativeFunction`, `EmitLuaEvent`, and `GetPluginConfigInt` boilerplate.
+- Synced `OpenMW_Overlay.cpp` HUD title version bumping in `build.ps1` and verified `F7`?`F10` persistent `overlay_config.ini` auto-saving.
+
 ## v2.10.0
 - **Universal Compatibility Pass (MO2 `--config` CLI, Vortex, OpenMW 0.48?0.51+ & Proton/Wine):** Added `--config` command-line profile detection and staging-folder fallback in `OpenMW_LuaBridge.cpp`, guarded `openmw.types` with `pcall` in `player.lua` for OpenMW 0.48 backwards compatibility, and documented MO2, Vortex, and Proton `WINEDLLOVERRIDES` setup in `README.md`.
 

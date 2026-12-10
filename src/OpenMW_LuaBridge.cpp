@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstring>
 #include <string>
+#include <algorithm>
 #include <vector>
 #include <thread>
 #include <atomic>
@@ -95,7 +96,7 @@ static void DiscoverPaths() {
             rootGuess + "\\mods\\OpenMW_NativeBridge\\native_state.txt"
         };
         for (const auto& mg : modGuesses) {
-            if (GetFileAttributesA(DirName(mg).c_str()) != INVALID_FILE_VALUE) { g_statePath = mg; break; }
+            if (GetFileAttributesA(DirName(mg).c_str()) != INVALID_FILE_ATTRIBUTES) { g_statePath = mg; break; }
         }
     }
     if (g_statePath.empty()) { g_statePath = exeDir + "\\OpenMW_NativeBridge_state.lua"; } g_userDataDir = exeDir + "\\OpenMW_UserData"; CreateDirectoryA(g_userDataDir.c_str(), nullptr);

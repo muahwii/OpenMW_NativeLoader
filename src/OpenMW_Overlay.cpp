@@ -102,7 +102,7 @@ static void RenderLayered(HWND hwnd, int x, int y, int W, int H, bool mini) {
     BITMAPINFO bi{}; bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER); bi.bmiHeader.biWidth = W; bi.bmiHeader.biHeight = -H; bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 32;
     uint32_t* px = nullptr; HBITMAP bmp = CreateDIBSection(scr, &bi, DIB_RGB_COLORS, (void**)&px, nullptr, 0); HBITMAP oldBmp = (HBITMAP)SelectObject(mem, bmp);
     static int s_lastHits = -1; static ULONGLONG s_combatUntil = 0; ULONGLONG now = GetTickCount64();
-    if (HANDLE hm0 = OpenFileMappingA(FILE_MAP_READ, FALSE, "Local\OpenMW_PluginState")) {
+    if (HANDLE hm0 = OpenFileMappingA(FILE_MAP_READ, FALSE, "Local\\OpenMW_PluginState")) {
         if (const char* sp0 = (const char*)MapViewOfFile(hm0, FILE_MAP_READ, 0, 0, 4096)) {
             if (const char* hk = strstr(sp0, "customPluginHits=")) {
                 int ch = atoi(hk + 17);
@@ -128,7 +128,7 @@ static void RenderLayered(HWND hwnd, int x, int y, int W, int H, bool mini) {
         char mline[128]; snprintf(mline, sizeof(mline), "FPS:%4.0f | %4.0fpx/s | %dMB [F10]", fps, spd, ram);
         SetTextColor(mem, actAccent); TextOutA(mem, 8, 6, mline, (int)strlen(mline));
     } else {
-        SetTextColor(mem, actAccent); char hdr[96]{}; AppendTelemetrySample(now, fps, fms, ram, spd); snprintf(hdr, sizeof(hdr), "OpenMW_NativeLoader v2.10.0 [%s%sToast:%s]", inCombat ? "COMBAT|" : "", g_recCsv.load() ? "REC|" : "", g_showToast ? "ON" : "OFF"); TextOutA(mem, 10, 8, hdr, (int)strlen(hdr));
+        SetTextColor(mem, actAccent); char hdr[96]{}; AppendTelemetrySample(now, fps, fms, ram, spd); snprintf(hdr, sizeof(hdr), "OpenMW_NativeLoader v2.11.0 [%s%sToast:%s]", inCombat ? "COMBAT|" : "", g_recCsv.load() ? "REC|" : "", g_showToast ? "ON" : "OFF"); TextOutA(mem, 10, 8, hdr, (int)strlen(hdr));
         char line1[128], line2[128]; snprintf(line1, sizeof(line1), "FPS:%4.1f (%.1fms) | %dMB | Rel:%d", fps, fms, ram, rel); snprintf(line2, sizeof(line2), "Flick: %5.0f px/s (Peak %4.0f)", spd, holdSpd);
         SetTextColor(mem, RGB(230, 240, 250)); TextOutA(mem, 10, 28, line1, (int)strlen(line1)); TextOutA(mem, 10, 48, line2, (int)strlen(line2));
         const int bx = 250, bw = 134; int barW = (int)((spd > 4000.0 ? 4000.0 : spd) / 4000.0 * bw); int peakX = bx + (int)((holdSpd > 4000.0 ? 4000.0 : holdSpd) / 4000.0 * (bw - 2));
