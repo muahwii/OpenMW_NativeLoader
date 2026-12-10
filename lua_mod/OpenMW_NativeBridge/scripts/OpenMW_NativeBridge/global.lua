@@ -26,6 +26,8 @@ local api = {
     getMouseVelocity = function() local x=st(); return { dx=tonumber(x.mouseDx) or 0, dy=tonumber(x.mouseDy) or 0, peakSpeed=tonumber(x.mousePeakSpd) or 0 } end,
     getWindowMetrics = function() local x=st(); return { width=tonumber(x.winW) or 0, height=tonumber(x.winH) or 0, focused=(x.focused == "1") } end,
     getSystemStats = function() local x=st(); return { ramMB=tonumber(x.ramMB) or 0, reloadCount=x.reloadCount or 0 } end,
+    getRenderMetrics = function() local x=st(); return { fps=tonumber(x.realFps) or 0, frameMs=tonumber(x.frameMs) or 0, frames=tonumber(x.frames) or 0, targetFps=tonumber(x.targetFps) or 0 } end,
+    setTargetFps = function(fps) cmd(string.format("FPS_CAP|%d", math.floor(tonumber(fps) or 0))) end,
     setClipboard = function(t) if type(t) == "string" then cmd("CLIP|" .. t:gsub("[\r\n]", " ")) end end,
     beep = function(f, ms) cmd(string.format("BEEP|%d|%d", f or 650, ms or 60)) end,
     flashWindow = function() cmd("FLASH") end,
