@@ -356,7 +356,22 @@ static LONG CALLBACK NativeVehHandler(PEXCEPTION_POINTERS ep) {
 static DWORD WINAPI Loader(LPVOID) {
     char ex[MAX_PATH]; GetModuleFileNameA(nullptr, ex, MAX_PATH);
     std::string dir(ex); dir = dir.substr(0, dir.find_last_of("\\/"));
-    g_crashLogPath = dir + "\\OpenMW_CrashGuard.log"; AddVectoredExceptionHandler(1, NativeVehHandler); g_log = _fsopen((dir + "\\OpenMW_NativeLoader.log").c_str(), "w", _SH_DENYNO);
+    g_crashLogPath = dir + "\\OpenMW_CrashGuard.log";
+    if (FILE* pf = _fsopen(g_crashLogPath.c_str(), "r", _SH_DENYNO)) {
+        char line[256]{}, lastFault[160]{};
+        while (fgets(line, sizeof(line), pf)) {
+            if (strncmp(line, "Fault Module:", 13) == 0) {
+                snprintf(lastFault, sizeof(lastFault), "%s", line + 14);
+                while (strlen(lastFault) > 0 && (lastFault[strlen(lastFault)-1] == '\r' || lastFault[strlen(lastFault)-1] == '\n')) lastFault[strlen(lastFault)-1] = 0;
+            }
+        }
+        fclose(pf);
+        std::string prevLog = dir + "\\OpenMW_CrashGuard.prev.log";
+        DeleteFileA(prevLog.c_str());
+        MoveFileA(g_crashLogPath.c_str(), prevLog.c_str());
+        if (lastFault[0]) NativeSetSharedState("prevCrashInfo", lastFault);
+    }
+    AddVectoredExceptionHandler(1, NativeVehHandler); g_log = _fsopen((dir + "\\OpenMW_NativeLoader.log").c_str(), "w", _SH_DENYNO);
     MODULEINFO mi{};
     if (GetModuleInformation(GetCurrentProcess(), GetModuleHandleA(nullptr), &mi, sizeof(mi))) { g_base = (uintptr_t)mi.lpBaseOfDll; g_sz = mi.SizeOfImage; }
     Log("=== OpenMW Native Plugin Loader v0.3-wip (Hot-Reload) ===");

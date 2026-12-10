@@ -1,3 +1,6 @@
+## v2.8.0
+- **Smart Rolling `.omwsave` Save-Protection & Next-Launch Crash-Trap Alerts:** Added `BACKUP_SAVE` in `OpenMW_LuaBridge.cpp` (automatically copying the newest `.omwsave` into `OpenMW_Plugins\save_backups\` and pruning to the 3 most recent backups on cell transitions every 10 minutes) plus automatic next-launch HUD & message alerts when `OpenMW_CrashGuard.log` trapped a previous crash.
+
 ## v2.7.0
 - **In-Game `F4` Gameplay Settings Toggle & Persistent `.ini` Flags:** Added `F4` live toggle cycler in `player.lua` allowing players to enable/disable `Impact Hitstop` (`cfgHitstop`), `Combat Rumble` (`cfgRumble`), `Alt-Tab 30FPS Saver` (`cfgAltTab`), and `Low-HP Heartbeat` (`cfgHeartbeat`) directly in-game without editing text files.
 

@@ -243,6 +243,7 @@ local hitstopTimer = 0
 local savedFpsCap = 0
 local altTabSavedFps = nil
 local hbTimer = 0
+local saveTimer = 0
 return { interfaceName="OpenMWNative", interface=api,
     eventHandlers = {
         OpenMWNative_PluginEvent = function(data)
@@ -301,6 +302,11 @@ return { interfaceName="OpenMWNative", interface=api,
                 end
             end)
         end
+        local prevCrash = api.getPluginValue("prevCrashInfo")
+        if prevCrash ~= "" then
+            api.setOverlayBanner("Previous Crash Trapped: " .. prevCrash, 4500)
+            ui.showMessage("[OpenMW_NativeLoader] Previous crash trapped: " .. prevCrash .. " (see OpenMW_CrashGuard.prev.log)")
+        end
         if api.getPluginValue("customPluginActive") == "1" then
             api.sendPluginCommand("custom_ping", "bridge_init")
         end
@@ -335,16 +341,21 @@ return { interfaceName="OpenMWNative", interface=api,
         else
             hbTimer = 0
         end
+        saveTimer = saveTimer + step
         local c = selfObj.cell
         local cname = c and (c.name ~= "" and c.name or c.region) or ""
         if cname ~= "" and cname ~= lastCell then
             local first = (lastCell == "")
             lastCell = cname
+            if not first and saveTimer >= 600 then
+                saveTimer = 0
+                cmd("BACKUP_SAVE")
+                api.setOverlayBanner("Auto-Backed Up Latest .omwsave", 2400)
+            elseif not first then
+                api.setOverlayBanner("Entering: " .. cname, 2000)
+            end
             if api.getPluginValue("customPluginActive") == "1" then
                 api.sendPluginCommand("cell_changed", cname)
-                if not first then
-                    api.setOverlayBanner("Entering: " .. cname, 2000)
-                end
             end
         end
         if selfObj and selfObj.position and api.getPluginValue("physEngineActive") == "1" then

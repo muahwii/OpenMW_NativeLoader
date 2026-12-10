@@ -139,9 +139,63 @@ static std::string ReadMem(uintptr_t rva, size_t n) {
     return h;
 }
 
+
+static void BackupNewestSave(const std::string& exeDir) {
+    if (g_logPath.empty()) return;
+    std::string savesRoot = DirName(g_logPath) + "\\saves";
+    std::string bestFile, bestName;
+    uint64_t bestTime = 0;
+    WIN32_FIND_DATAA fdDir{};
+    HANDLE hDir = FindFirstFileA((savesRoot + "\\*").c_str(), &fdDir);
+    if (hDir != INVALID_HANDLE_VALUE) {
+        do {
+            if ((fdDir.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && fdDir.cFileName[0] != '.') {
+                std::string sub = savesRoot + "\\" + fdDir.cFileName;
+                WIN32_FIND_DATAA fdSav{};
+                HANDLE hSav = FindFirstFileA((sub + "\\*.omwsave").c_str(), &fdSav);
+                if (hSav != INVALID_HANDLE_VALUE) {
+                    do {
+                        if (!(fdSav.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
+                            std::string full = sub + "\\" + fdSav.cFileName;
+                            uint64_t t = FileTimeU64(full);
+                            if (t >= bestTime && t > 0) { bestTime = t; bestFile = full; bestName = fdSav.cFileName; }
+                        }
+                    } while (FindNextFileA(hSav, &fdSav));
+                    FindClose(hSav);
+                }
+            }
+        } while (FindNextFileA(hDir, &fdDir));
+        FindClose(hDir);
+    }
+    if (bestFile.empty()) return;
+    std::string bkDir = exeDir + "\\OpenMW_Plugins\\save_backups";
+    CreateDirectoryA(bkDir.c_str(), nullptr);
+    SYSTEMTIME st{}; GetLocalTime(&st);
+    char dst[MAX_PATH]{};
+    snprintf(dst, sizeof(dst), "%s\\%04d%02d%02d_%02d%02d%02d_%s", bkDir.c_str(), st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond, bestName.c_str());
+    if (CopyFileA(bestFile.c_str(), dst, FALSE) && g_api && g_api->SetSharedState) {
+        g_api->SetSharedState("lastSaveBackup", bestName.c_str());
+    }
+    std::vector<std::pair<uint64_t, std::string>> allBk;
+    WIN32_FIND_DATAA fdBk{};
+    HANDLE hBk = FindFirstFileA((bkDir + "\\*.omwsave").c_str(), &fdBk);
+    if (hBk != INVALID_HANDLE_VALUE) {
+        do {
+            if (!(fdBk.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
+                std::string full = bkDir + "\\" + fdBk.cFileName;
+                allBk.emplace_back(FileTimeU64(full), full);
+            }
+        } while (FindNextFileA(hBk, &fdBk));
+        FindClose(hBk);
+    }
+    std::sort(allBk.begin(), allBk.end());
+    while (allBk.size() > 3) { DeleteFileA(allBk.front().second.c_str()); allBk.erase(allBk.begin()); }
+}
+
 static void Exec(const std::string& c) {
     if (c.rfind("CLIP|", 0) == 0) { SetClip(c.substr(5)); WriteState(); }
     else if (c == "SYNC") { DiscoverPaths(); WriteState(); }
+    else if (c == "BACKUP_SAVE") { char exe[MAX_PATH]{}; GetModuleFileNameA(nullptr, exe, MAX_PATH); BackupNewestSave(DirName(exe)); }
     else if (c.rfind("EVAL_RES|", 0) == 0 && g_api && g_api->SetSharedState) {
         g_api->SetSharedState("lastLuaEval", c.substr(9).c_str());
     }
