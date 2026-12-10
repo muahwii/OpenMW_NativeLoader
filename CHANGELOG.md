@@ -1,3 +1,6 @@
+## v2.9.0
+- **SKSE-Style Address Library (`ResolveAddress` -> `OpenMW_AddressDB.ini`) & Native C++ Function Binding (`RegisterNativeFunction` / `callNative` / `bindNative` ? SDK v14, 27 C++ symbols, 58 Lua symbols):** Added version-independent RVA caching keyed by host `SizeOfImage` in `OpenMW_Plugins\OpenMW_AddressDB.ini` so C++ plugins survive OpenMW updates without hardcoded offsets, plus direct C++ function registration callable from OpenMW-Lua via `I.OpenMWNative.callNative()` and `bindNative()`.
+
 ## v2.8.0
 - **Smart Rolling `.omwsave` Save-Protection & Next-Launch Crash-Trap Alerts:** Added `BACKUP_SAVE` in `OpenMW_LuaBridge.cpp` (automatically copying the newest `.omwsave` into `OpenMW_Plugins\save_backups\` and pruning to the 3 most recent backups on cell transitions every 10 minutes) plus automatic next-launch HUD & message alerts when `OpenMW_CrashGuard.log` trapped a previous crash.
 

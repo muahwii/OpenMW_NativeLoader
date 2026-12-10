@@ -73,6 +73,18 @@ static void OnCombatHit(const char*, const char* payload) {
     if (g_api->EmitLuaEvent) g_api->EmitLuaEvent("combat_ack", payload ? payload : hBuf);
 }
 
+
+static ULONGLONG g_startTick = 0;
+static void FnGetUptimeSec(const char*, char* outBuf, size_t bufSize) {
+    snprintf(outBuf, bufSize, "%.1fs", (GetTickCount64() - g_startTick) / 1000.0);
+}
+static void FnGetSessionSummary(const char*, char* outBuf, size_t bufSize) {
+    int s = g_api && g_api->GetPluginConfigInt ? g_api->GetPluginConfigInt("CustomPluginTemplate", "sessionCount", 0) : 0;
+    int k = g_api && g_api->GetPluginConfigInt ? g_api->GetPluginConfigInt("CustomPluginTemplate", "killCount", 0) : 0;
+    int b = g_api && g_api->GetPluginConfigInt ? g_api->GetPluginConfigInt("CustomPluginTemplate", "bestHit", 0) : 0;
+    snprintf(outBuf, bufSize, "Sessions:%d Kills:%d BestHit:%d", s, k, b);
+}
+
 extern "C" __declspec(dllexport) bool OpenMWPlugin_Init(const OpenMWPluginAPI* api) {
     g_api = api;
     if (!g_api || g_api->apiVersion < 8) return false;
@@ -91,6 +103,12 @@ extern "C" __declspec(dllexport) bool OpenMWPlugin_Init(const OpenMWPluginAPI* a
         g_api->SetSharedState("customPluginActive", "1"); g_api->SetSharedState("customPluginSessions", sBuf);
         g_api->SetSharedState("customPluginPings", pBuf); g_api->SetSharedState("customPluginCells", cBuf);
         g_api->SetSharedState("customPluginHits", hBuf); g_api->SetSharedState("customPluginKills", kBuf); g_api->SetSharedState("customPluginBestHit", bBuf);
+    }
+    g_startTick = GetTickCount64();
+    if (g_api->ResolveAddress) g_api->ResolveAddress("Host::DosHeader", "4D 5A 90 00");
+    if (g_api->RegisterNativeFunction) {
+        g_api->RegisterNativeFunction("GetUptimeSec", &FnGetUptimeSec);
+        g_api->RegisterNativeFunction("GetSessionSummary", &FnGetSessionSummary);
     }
     if (g_api->RegisterCommandListener) {
         g_api->RegisterCommandListener("LUA_EXEC", [](const char*, const char* pay) { if (g_api && g_api->EmitLuaEvent && pay) g_api->EmitLuaEvent("lua_eval", pay); });

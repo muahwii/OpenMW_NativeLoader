@@ -42,7 +42,22 @@ local api = {
             if fn == nil or list[i] == fn then table.remove(list, i) end
         end
     end,
-    version = 13,
+    version = 14,
+    callNative = function(fnName, arg)
+        local nm = tostring(fnName or ""):gsub("[^%w_.-]", "")
+        if nm == "" then return "" end
+        api.sendPluginCommand("CALL_NATIVE", nm .. "|" .. tostring(arg or ""):gsub("[
+]", " "))
+        return st()["ncall_" .. nm] or ""
+    end,
+    bindNative = function(fnList)
+        local proxy = {}
+        for _, fnName in ipairs(fnList or {}) do
+            local nm = tostring(fnName)
+            proxy[nm] = function(arg) return api.callNative(nm, arg) end
+        end
+        return proxy
+    end,
     peekMemoryRva = function(hexRva, len)
         local r = tostring(hexRva or "1000"):gsub("^0[xX]", ""):gsub("[^0-9A-Fa-f]", "")
         api.sendPluginCommand("MEM_PEEK", string.format("%s|%d", r ~= "" and r or "1000", math.max(1, math.min(64, math.floor(tonumber(len) or 16)))))

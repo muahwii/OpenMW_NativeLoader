@@ -1,6 +1,6 @@
-# OpenMW_NativeLoader (v2.8.0)
+# OpenMW_NativeLoader (v2.9.0)
 
-**SKSE-style native C++20 plugin loader (`version.dll` proxy), two-way OpenMW-Lua bridge (`SDK v13`), and transparent performance/gameplay HUD for OpenMW 0.49, 0.50, and 0.51+ on Windows x64.**
+**SKSE-style native C++20 plugin loader (`version.dll` proxy), two-way OpenMW-Lua bridge (`SDK v14`), and transparent performance/gameplay HUD for OpenMW 0.49, 0.50, and 0.51+ on Windows x64.**
 
 No recompiling `openmw.exe` required--drop in `version.dll`, enable the bridge mod, and get native plugins, controller haptics, Alt-Tab FPS power saving, and a live frame-time overlay out of the box.
 
@@ -12,7 +12,7 @@ No recompiling `openmw.exe` required--drop in `version.dll`, enable the bridge m
   - **Smart Rolling `.omwsave` Backups & Crash-Trap Alerts:** Automatically backs up your newest save file to `OpenMW_Plugins\save_backups\` (keeping the last 3 saves) during cell transitions every 10 minutes, and alerts you on next launch if the x64 VEH Crash-Guard trapped a fault.
   - **Alt-Tab GPU Power Saver:** Automatically caps FPS to `30` when OpenMW loses window focus and restores your full FPS cap when you tab back in.
   - **Persistent Career Stats & Milestones:** Tracks kills, personal-best hit damage, cells visited, and unlocks across sessions (`F6` to view anytime).
-- **Native C++20 Plugin Ecosystem (`SDK v13` -- 25 C++ symbols, 56 Lua methods):**
+- **Native C++20 Plugin Ecosystem (`SDK v14` -- 25 C++ symbols, 56 Lua methods):**
   - Includes `OpenMW_PhysicsEngine.dll` (120 Hz native ballistic/spatial solver), `OpenMW_MemoryLab.dll` (live PE/RVA hex prober), `version.dll` x64 VEH Crash-Guard (`OpenMW_CrashGuard.log`), and `OpenMW_NativeMonitor.exe` (live console inspector).
   - Full static auditing & live zero-copy shared-memory link in **[ChitScript](https://github.com)**.
 

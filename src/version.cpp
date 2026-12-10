@@ -353,6 +353,63 @@ static LONG CALLBACK NativeVehHandler(PEXCEPTION_POINTERS ep) {
     return EXCEPTION_CONTINUE_SEARCH;
 }
 
+
+typedef void (*OpenMWNativeCallFn)(const char* arg, char* outBuf, size_t bufSize);
+static std::mutex g_fnMtx;
+static std::map<std::string, OpenMWNativeCallFn> g_nativeFuncs;
+
+static uintptr_t NativeResolveAddress(const char* symbolName, const char* idaPattern) {
+    if (!symbolName || !*symbolName) return 0;
+    char mod[MAX_PATH]{}; GetModuleFileNameA(nullptr, mod, MAX_PATH);
+    if (char* sl = strrchr(mod, '\\')) *(sl + 1) = 0;
+    std::string dbPath = std::string(mod) + "OpenMW_Plugins\\OpenMW_AddressDB.ini";
+    char key[160]{}; snprintf(key, sizeof(key), "%zu_%s=", g_sz, symbolName);
+    if (FILE* f = fopen(dbPath.c_str(), "rb")) {
+        char line[512]{};
+        while (fgets(line, sizeof(line), f)) {
+            if (strncmp(line, key, strlen(key)) == 0) {
+                uintptr_t rva = (uintptr_t)strtoull(line + strlen(key), nullptr, 16);
+                fclose(f);
+                return rva ? (g_base + rva) : 0;
+            }
+        }
+        fclose(f);
+    }
+    uintptr_t addr = (idaPattern && *idaPattern) ? Scan(idaPattern) : 0;
+    if (addr > g_base) {
+        if (FILE* f = fopen(dbPath.c_str(), "ab")) {
+            fprintf(f, "%s0x%llX\n", key, (unsigned long long)(addr - g_base));
+            fclose(f);
+        }
+    }
+    return addr;
+}
+
+static bool NativeRegisterNativeFunction(const char* funcName, OpenMWNativeCallFn fn) {
+    if (!funcName || !*funcName || !fn) return false;
+    std::lock_guard<std::mutex> lk(g_fnMtx);
+    g_nativeFuncs[funcName] = fn;
+    return true;
+}
+
+static void OnCallNativeCmd(const char*, const char* pay) {
+    if (!pay) return;
+    const char* bar = strchr(pay, '|');
+    std::string fnName = bar ? std::string(pay, bar - pay) : std::string(pay);
+    const char* arg = bar ? (bar + 1) : "";
+    OpenMWNativeCallFn fn = nullptr;
+    {
+        std::lock_guard<std::mutex> lk(g_fnMtx);
+        auto it = g_nativeFuncs.find(fnName);
+        if (it != g_nativeFuncs.end()) fn = it->second;
+    }
+    char res[512] = "ERR: unknown native function";
+    if (fn) { res[0] = 0; fn(arg, res, sizeof(res)); }
+    NativeSetSharedState(("ncall_" + fnName).c_str(), res);
+    NativeSetSharedState("lastNativeCall", (fnName + "=" + res).c_str());
+    NativeEmitLuaEvent("native_call_ret", (fnName + "|" + res).c_str());
+}
+
 static DWORD WINAPI Loader(LPVOID) {
     char ex[MAX_PATH]; GetModuleFileNameA(nullptr, ex, MAX_PATH);
     std::string dir(ex); dir = dir.substr(0, dir.find_last_of("\\/"));
@@ -382,7 +439,8 @@ static DWORD WINAPI Loader(LPVOID) {
     for (HANDLE h = FindFirstFileA((sdir + "\\*.dll").c_str(), &fd); h != INVALID_HANDLE_VALUE;) {
         do { DeleteFileA((sdir + "\\" + fd.cFileName).c_str()); } while (FindNextFileA(h, &fd)); FindClose(h); break;
     }
-        OpenMWPluginAPI api{ OPENMW_NATIVE_API_VERSION, g_base, g_sz, &Log, &Scan, &NativeHook, &NativeUnhook, &NativeReadMemory, &NativeWriteMemory, &NativeSetSharedState, &NativeRegisterCmd, &NativeUnregisterCmd, &NativeEmitLuaEvent, &NativeGetPluginConfig, &NativeSetPluginConfig, &NativeGetPluginConfigInt, &NativeSetPluginConfigInt, &NativeIncrementPluginConfigInt, &NativeGetLoadedPluginCount, &NativeGetLoadedPluginName };
+        OpenMWPluginAPI api{ OPENMW_NATIVE_API_VERSION, g_base, g_sz, &Log, &Scan, &NativeHook, &NativeUnhook, &NativeReadMemory, &NativeWriteMemory, &NativeSetSharedState, &NativeRegisterCmd, &NativeUnregisterCmd, &NativeEmitLuaEvent, &NativeGetPluginConfig, &NativeSetPluginConfig, &NativeGetPluginConfigInt, &NativeSetPluginConfigInt, &NativeIncrementPluginConfigInt, &NativeGetLoadedPluginCount, &NativeGetLoadedPluginName, &NativeResolveAddress, &NativeRegisterNativeFunction };
+    NativeRegisterCmd("CALL_NATIVE", &OnCallNativeCmd);
     for (HANDLE h = FindFirstFileA((pdir + "\\*.dll").c_str(), &fd); h != INVALID_HANDLE_VALUE;) {
         do {
             if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;

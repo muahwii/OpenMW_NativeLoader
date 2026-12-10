@@ -26,12 +26,12 @@ if (Test-Path "examples\CustomPluginTemplate.cpp") {
 }
 Get-ChildItem dist -Recurse -Include *.dll,*.exe | ForEach-Object { $h=(Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(); "$h  $($_.Name) ($($_.Length) B)" } | Tee-Object -FilePath dist\SHA256SUMS.txt
 if ($Test) {
-    $abiSrc = "#include <cstddef>`n#include `"openmw_native_api.h`"`nstatic_assert(OPENMW_NATIVE_API_VERSION == 13, `"Expected SDK v13`");`nstatic_assert(offsetof(OpenMWPluginAPI, GetLoadedPluginName) > offsetof(OpenMWPluginAPI, GetPluginConfigInt), `"ABI layout`");`nint main() { OpenMWPluginAPI api{}; api.apiVersion = OPENMW_NATIVE_API_VERSION; return (api.apiVersion == 13) ? 0 : 1; }"
+    $abiSrc = "#include <cstddef>`n#include `"openmw_native_api.h`"`nstatic_assert(OPENMW_NATIVE_API_VERSION == 14, `"Expected SDK v14`");`nstatic_assert(offsetof(OpenMWPluginAPI, GetLoadedPluginName) > offsetof(OpenMWPluginAPI, GetPluginConfigInt), `"ABI layout`");`nint main() { OpenMWPluginAPI api{}; api.apiVersion = OPENMW_NATIVE_API_VERSION; return (api.apiVersion == 14) ? 0 : 1; }"
     Set-Content "dist\_abi_test.cpp" $abiSrc -Encoding UTF8
     & x86_64-w64-mingw32-g++ -O2 -std=c++20 -Wall -Wextra -Werror -Isrc -static-libgcc -static-libstdc++ dist\_abi_test.cpp -o dist\_abi_test.exe; if ($LASTEXITCODE -ne 0) { exit 1 }
     & .\dist\_abi_test.exe; if ($LASTEXITCODE -ne 0) { exit 1 }
     Remove-Item dist\_abi_test.cpp, dist\_abi_test.exe -Force
-    Write-Host "Passed SDK v13 C++20 ABI & struct layout verification!"
+    Write-Host "Passed SDK v14 C++20 ABI & struct layout verification!"
 }
 if ($Package) {
     $ver = if ((Get-Content README.md -Raw) -match 'v(\d+\.\d+\.\d+)') { $Matches[1] } else { "" }
