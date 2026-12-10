@@ -25,7 +25,7 @@ static HWND FindOpenMWWindow() {
     return best;
 }
 
-static int g_lastOvTog = -1; static void ParseShared(char* baseOut, double& peakSpd, uint64_t& qpcUs, int& reloads, char* bannerOut) {
+static int g_lastOvTog = -1, g_ovPosX = 18, g_ovPosY = 18; static COLORREF g_accent = g_accent; static void ParseShared(char* baseOut, double& peakSpd, uint64_t& qpcUs, int& reloads, char* bannerOut) {
     HANDLE hm = OpenFileMappingA(FILE_MAP_READ, FALSE, "Local\\OpenMW_NativeBridge");
     if (!hm) return;
     const char* p = (const char*)MapViewOfFile(hm, FILE_MAP_READ, 0, 0, 4096);
@@ -33,7 +33,7 @@ static int g_lastOvTog = -1; static void ParseShared(char* baseOut, double& peak
         if (const char* s = strstr(p, "exeBase=")) sscanf(s + 8, "%31s", baseOut);
         if (const char* s = strstr(p, "mousePeakSpd=")) peakSpd = atof(s + 13);
         if (const char* s = strstr(p, "qpcUs=")) qpcUs = _strtoui64(s + 6, nullptr, 10);
-        if (const char* s = strstr(p, "reloadCount=")) reloads = atoi(s + 12); if (const char* s = strstr(p, "ovToggle=")) { int t = atoi(s + 9); if (g_lastOvTog != -1 && t != g_lastOvTog) g_visible.store(!g_visible.load()); g_lastOvTog = t; } if (const char* s = strstr(p, "ovBanner=")) { const char* e = strpbrk(s + 9, "\r\n"); size_t n = e ? (size_t)(e - (s + 9)) : strlen(s + 9); if (n > 95) n = 95; memcpy(bannerOut, s + 9, n); bannerOut[n] = 0; }
+        if (const char* s = strstr(p, "reloadCount=")) reloads = atoi(s + 12); if (const char* s = strstr(p, "ovX=")) g_ovPosX = atoi(s + 4); if (const char* s = strstr(p, "ovY=")) g_ovPosY = atoi(s + 4); if (const char* s = strstr(p, "ovColor=")) { unsigned int rgb = 0; if (sscanf(s + 8, "%x", &rgb) == 1) g_accent = RGB((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF); } if (const char* s = strstr(p, "ovToggle=")) { int t = atoi(s + 9); if (g_lastOvTog != -1 && t != g_lastOvTog) g_visible.store(!g_visible.load()); g_lastOvTog = t; } if (const char* s = strstr(p, "ovBanner=")) { const char* e = strpbrk(s + 9, "\r\n"); size_t n = e ? (size_t)(e - (s + 9)) : strlen(s + 9); if (n > 95) n = 95; memcpy(bannerOut, s + 9, n); bannerOut[n] = 0; }
         UnmapViewOfFile(p);
     }
     CloseHandle(hm);
@@ -45,7 +45,7 @@ static LRESULT CALLBACK OvProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         RECT rc{}; GetClientRect(hwnd, &rc);
         HBRUSH bg = CreateSolidBrush(RGB(14, 18, 24));
         FillRect(hdc, &rc, bg); DeleteObject(bg);
-        HPEN pen = CreatePen(PS_SOLID, 1, RGB(64, 180, 255));
+        HPEN pen = CreatePen(PS_SOLID, 1, g_accent);
         SelectObject(hdc, pen); SelectObject(hdc, GetStockObject(NULL_BRUSH));
         Rectangle(hdc, 0, 0, rc.right, rc.bottom); DeleteObject(pen);
 
@@ -54,7 +54,7 @@ static LRESULT CALLBACK OvProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         SetBkMode(hdc, TRANSPARENT);
         HFONT fnt = CreateFontA(15, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE, ANSI_CHARSET, 0, 0, CLEARTYPE_QUALITY, FIXED_PITCH, "Consolas");
         HFONT oldF = (HFONT)SelectObject(hdc, fnt);
-        SetTextColor(hdc, RGB(90, 210, 255));
+        SetTextColor(hdc, g_accent);
         TextOutA(hdc, 10, 8, "OpenMW_NativeLoader v0.9-wip [F11 Toggle]", 41);
 
         char line1[128], line2[128];
@@ -66,7 +66,7 @@ static LRESULT CALLBACK OvProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 
         int barW = (int)((spd > 4000.0 ? 4000.0 : spd) / 4000.0 * 160.0);
         RECT barBg{ 195, 50, 355, 62 }, barFg{ 195, 50, 195 + barW, 62 };
-        HBRUSH b1 = CreateSolidBrush(RGB(35, 45, 60)), b2 = CreateSolidBrush(spd > 900.0 ? RGB(80, 240, 140) : RGB(64, 180, 255));
+        HBRUSH b1 = CreateSolidBrush(RGB(35, 45, 60)), b2 = CreateSolidBrush(spd > 900.0 ? RGB(80, 240, 140) : g_accent);
         FillRect(hdc, &barBg, b1); FillRect(hdc, &barFg, b2);
         DeleteObject(b1); DeleteObject(b2);
 
@@ -92,7 +92,7 @@ static DWORD WINAPI OverlayThread(LPVOID) {
         HWND game = FindOpenMWWindow();
         bool show = g_visible.load() && game && (GetForegroundWindow() == game);
         if (show) {
-            POINT pt{ 18, 18 }; ClientToScreen(game, &pt);
+            POINT pt{ g_ovPosX, g_ovPosY }; ClientToScreen(game, &pt);
             SetWindowPos(g_ovWnd, HWND_TOPMOST, pt.x, pt.y, 370, 92, SWP_NOACTIVATE | SWP_SHOWWINDOW);
             if (GetTickCount64() - lastPaint >= 33) { InvalidateRect(g_ovWnd, nullptr, FALSE); lastPaint = GetTickCount64(); }
         } else {
