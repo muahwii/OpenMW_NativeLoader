@@ -418,7 +418,7 @@ extern "C" __declspec(dllexport) bool OpenMWPlugin_Init(const OpenMWPluginAPI* a
     if (g_api && g_api->Log) g_api->Log("[OpenMW_LuaBridge] Portable API v2 ready (Log=%s).", g_logPath.c_str());
     g_run.store(true); g_th = std::thread(Loop); return true;
 }
-extern "C" __declspec(dllexport) void OpenMWPlugin_Shutdown() { g_run.store(false); if (g_th.joinable()) g_th.join();
+extern "C" __declspec(dllexport) void OpenMWPlugin_Shutdown() { g_run.store(false); if (g_th.joinable()) g_th.detach();
     if (g_rumbleActive) {
         XINPUT_VIBRATION stop{};
         XInputSetState(0, &stop);

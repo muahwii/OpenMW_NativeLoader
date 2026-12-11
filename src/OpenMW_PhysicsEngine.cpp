@@ -138,7 +138,7 @@ extern "C" __declspec(dllexport) bool OpenMWPlugin_Init(const OpenMWPluginAPI* a
 
 extern "C" __declspec(dllexport) void OpenMWPlugin_Shutdown() {
     g_run.store(false);
-    if (g_simThread.joinable()) g_simThread.join();
+    if (g_simThread.joinable()) g_simThread.detach();
     if (g_api && g_api->UnregisterCommandListener) {
         g_api->UnregisterCommandListener("PHYS_SPAWN");
         g_api->UnregisterCommandListener("PHYS_IMPULSE");
