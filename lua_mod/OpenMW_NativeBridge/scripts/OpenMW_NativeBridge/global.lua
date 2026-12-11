@@ -1,4 +1,4 @@
-﻿local vfs = require('openmw.vfs')
+local vfs = require('openmw.vfs')
 local function cmd(c) print("__OMWSE__:" .. c) end
 local function st()
     if not vfs.fileExists("native_state.txt") then return { loaded = false } end
