@@ -1091,7 +1091,7 @@ static DWORD WINAPI Loader(LPVOID) {
         MoveFileA(g_crashLogPath.c_str(), prevLog.c_str());
         if (lastFault[0]) NativeSetSharedState("prevCrashInfo", lastFault);
     }
-    MODULEINFO mi0{}; if (GetModuleInformation(GetCurrentProcess(), GetModuleHandleA(nullptr), &mi0, sizeof(mi0)) && mi0.SizeOfImage < 8388608) return 0; AddVectoredExceptionHandler(1, NativeVehHandler); HANDLE hInitMtx = CreateMutexA(nullptr, FALSE, "Local\\OpenMW_NativeLoader_LogMtx"); bool isFirst = (GetLastError() != ERROR_ALREADY_EXISTS); g_log = _fsopen((dir + "\\OpenMW_NativeLoader.log").c_str(), isFirst ? "w" : "a", _SH_DENYNO); if (hInitMtx) CloseHandle(hInitMtx);
+    MODULEINFO mi0{}; if (GetModuleInformation(GetCurrentProcess(), GetModuleHandleA(nullptr), &mi0, sizeof(mi0)) && mi0.SizeOfImage < 8388608) return 0; AddVectoredExceptionHandler(1, NativeVehHandler); static HANDLE s_logMtx = CreateMutexA(nullptr, FALSE, "Local\\OpenMW_NativeLoader_LogMtx"); bool isFirst = (GetLastError() != ERROR_ALREADY_EXISTS); g_log = _fsopen((dir + "\\OpenMW_NativeLoader.log").c_str(), isFirst ? "w" : "a", _SH_DENYNO);
     MODULEINFO mi{};
     if (GetModuleInformation(GetCurrentProcess(), GetModuleHandleA(nullptr), &mi, sizeof(mi))) { g_base = (uintptr_t)mi.lpBaseOfDll; g_sz = mi.SizeOfImage; }
     Log("=== OpenMW Native Plugin Loader v0.3-wip (Hot-Reload) ===");
