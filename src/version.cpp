@@ -650,6 +650,110 @@ static size_t NativeReadCoSaveRecord(const char* saveSlot, const char* fourcc, v
     return got;
 }
 
+static std::mutex g_csseMtx;
+static std::map<std::string, std::vector<CSSEMessageCallback>> g_msgListeners;
+static std::map<std::string, std::vector<CSSEGameEventCallback>> g_gameEventListeners;
+static std::map<std::string, void*> g_sharedInterfaces;
+
+static bool NativeRegisterMessageListener(const char* pluginName, CSSEMessageCallback callback) {
+    if (!pluginName || !*pluginName || !callback) return false;
+    std::lock_guard<std::mutex> lk(g_csseMtx);
+    g_msgListeners[pluginName].push_back(callback);
+    return true;
+}
+
+static bool NativeSendPluginMessage(const char* sender, const char* targetPlugin, uint32_t type, const void* data, size_t dataLen) {
+    if (!targetPlugin || !*targetPlugin) return false;
+    std::vector<CSSEMessageCallback> targets;
+    {
+        std::lock_guard<std::mutex> lk(g_csseMtx);
+        if (strcmp(targetPlugin, "*") == 0) {
+            for (const auto& kv : g_msgListeners) {
+                for (auto cb : kv.second) targets.push_back(cb);
+            }
+        } else {
+            auto it = g_msgListeners.find(targetPlugin);
+            if (it != g_msgListeners.end()) targets = it->second;
+            auto wild = g_msgListeners.find("*");
+            if (wild != g_msgListeners.end()) {
+                for (auto cb : wild->second) targets.push_back(cb);
+            }
+        }
+    }
+    if (targets.empty()) return false;
+    CSSEMessage msg{ sender ? sender : "CSSE", type, data, dataLen };
+    for (auto cb : targets) { if (cb) cb(&msg); }
+    return true;
+}
+
+static bool NativeRegisterGameEventListener(const char* eventName, CSSEGameEventCallback callback) {
+    if (!eventName || !*eventName || !callback) return false;
+    std::lock_guard<std::mutex> lk(g_csseMtx);
+    g_gameEventListeners[eventName].push_back(callback);
+    return true;
+}
+
+static void NativeDispatchGameEvent(const char* eventName, const char* sourceId, const char* targetId, const char* extra, double value) {
+    if (!eventName || !*eventName) return;
+    std::vector<CSSEGameEventCallback> cbs;
+    {
+        std::lock_guard<std::mutex> lk(g_csseMtx);
+        auto it = g_gameEventListeners.find(eventName);
+        if (it != g_gameEventListeners.end()) cbs = it->second;
+        auto wild = g_gameEventListeners.find("*");
+        if (wild != g_gameEventListeners.end()) {
+            for (auto cb : wild->second) cbs.push_back(cb);
+        }
+    }
+    if (cbs.empty()) return;
+    CSSEGameEvent ev{ eventName, sourceId ? sourceId : "", targetId ? targetId : "", extra ? extra : "", value };
+    for (auto cb : cbs) { if (cb) cb(&ev); }
+}
+
+static bool NativeExposeSharedInterface(const char* interfaceName, void* ifacePtr) {
+    if (!interfaceName || !*interfaceName || !ifacePtr) return false;
+    std::lock_guard<std::mutex> lk(g_csseMtx);
+    g_sharedInterfaces[interfaceName] = ifacePtr;
+    return true;
+}
+
+static void* NativeQuerySharedInterface(const char* interfaceName) {
+    if (!interfaceName || !*interfaceName) return nullptr;
+    std::lock_guard<std::mutex> lk(g_csseMtx);
+    auto it = g_sharedInterfaces.find(interfaceName);
+    return (it != g_sharedInterfaces.end()) ? it->second : nullptr;
+}
+
+static bool NativeIsPluginLoaded(const char* pluginName) {
+    if (!pluginName || !*pluginName) return false;
+    size_t cnt = NativeGetLoadedPluginCount();
+    char buf[260] = {};
+    for (size_t i = 0; i < cnt; ++i) {
+        if (NativeGetLoadedPluginName(i, buf, sizeof(buf)) && _stricmp(buf, pluginName) == 0) return true;
+    }
+    return false;
+}
+
+static void OnGameEventCmd(const char*, const char* pay) {
+    if (!pay || !*pay) return;
+    std::vector<std::string> p;
+    const char* cur = pay;
+    while (true) {
+        const char* bar = strchr(cur, '|');
+        if (!bar) { p.emplace_back(cur); break; }
+        p.emplace_back(cur, bar - cur);
+        cur = bar + 1;
+    }
+    if (p.empty() || p[0].empty()) return;
+    const char* src = (p.size() > 1) ? p[1].c_str() : "";
+    const char* tgt = (p.size() > 2) ? p[2].c_str() : "";
+    const char* ext = (p.size() > 3) ? p[3].c_str() : "";
+    double val = (p.size() > 4) ? std::atof(p[4].c_str()) : 0.0;
+    if (p[0] == "OnGameSaved") NativeSendPluginMessage("CSSE", "*", CSSE_MSG_SAVE_GAME, ext, strlen(ext));
+    else if (p[0] == "OnGameLoaded") NativeSendPluginMessage("CSSE", "*", CSSE_MSG_LOAD_GAME, ext, strlen(ext));
+    NativeDispatchGameEvent(p[0].c_str(), src, tgt, ext, val);
+}
+
 struct AsyncJob { std::string taskId, fnName, arg; };
 static std::mutex g_asyncMtx;
 static std::condition_variable g_asyncCv;
@@ -752,11 +856,12 @@ static DWORD WINAPI Loader(LPVOID) {
     for (HANDLE h = FindFirstFileA((sdir + "\\*.dll").c_str(), &fd); h != INVALID_HANDLE_VALUE;) {
         do { DeleteFileA((sdir + "\\" + fd.cFileName).c_str()); } while (FindNextFileA(h, &fd)); FindClose(h); break;
     }
-        OpenMWPluginAPI api{ OPENMW_NATIVE_API_VERSION, g_base, g_sz, &Log, &Scan, &NativeHook, &NativeUnhook, &NativeReadMemory, &NativeWriteMemory, &NativeSetSharedState, &NativeRegisterCmd, &NativeUnregisterCmd, &NativeEmitLuaEvent, &NativeGetPluginConfig, &NativeSetPluginConfig, &NativeGetPluginConfigInt, &NativeSetPluginConfigInt, &NativeIncrementPluginConfigInt, &NativeGetLoadedPluginCount, &NativeGetLoadedPluginName, &NativeResolveAddress, &NativeRegisterNativeFunction, &NativeRegisterAllowedRva, &NativeInvokeRva, &NativeSubmitAsyncTask, &NativeInvokeNativeFunction, &NativeHookVTable, &NativeWriteCoSaveRecord, &NativeReadCoSaveRecord };
+        OpenMWPluginAPI api{ OPENMW_NATIVE_API_VERSION, g_base, g_sz, &Log, &Scan, &NativeHook, &NativeUnhook, &NativeReadMemory, &NativeWriteMemory, &NativeSetSharedState, &NativeRegisterCmd, &NativeUnregisterCmd, &NativeEmitLuaEvent, &NativeGetPluginConfig, &NativeSetPluginConfig, &NativeGetPluginConfigInt, &NativeSetPluginConfigInt, &NativeIncrementPluginConfigInt, &NativeGetLoadedPluginCount, &NativeGetLoadedPluginName, &NativeResolveAddress, &NativeRegisterNativeFunction, &NativeRegisterAllowedRva, &NativeInvokeRva, &NativeSubmitAsyncTask, &NativeInvokeNativeFunction, &NativeHookVTable, &NativeWriteCoSaveRecord, &NativeReadCoSaveRecord, &NativeRegisterMessageListener, &NativeSendPluginMessage, &NativeRegisterGameEventListener, &NativeDispatchGameEvent, &NativeExposeSharedInterface, &NativeQuerySharedInterface, &NativeIsPluginLoaded };
     NativeRegisterCmd("CALL_NATIVE", &OnCallNativeCmd);
     NativeRegisterCmd("SCAN_PATTERN", &OnScanPatternCmd);
     NativeRegisterCmd("INVOKE_RVA", &OnInvokeRvaCmd);
     NativeRegisterCmd("SUBMIT_ASYNC", &OnSubmitAsyncCmd);
+    NativeRegisterCmd("GAME_EVENT", &OnGameEventCmd);
     g_asyncWorker = std::thread(&AsyncWorkerLoop);
     for (HANDLE h = FindFirstFileA((pdir + "\\*.dll").c_str(), &fd); h != INVALID_HANDLE_VALUE;) {
         do {
@@ -765,7 +870,7 @@ static DWORD WINAPI Loader(LPVOID) {
             if (LoadShd(fd.cFileName, pdir + "\\" + fd.cFileName, sdir, api, pl)) { Log("[OK] Shadow-loaded: %s", fd.cFileName); g_plugs.push_back(pl); }
         } while (FindNextFileA(h, &fd)); FindClose(h); break;
     }
-    PublishLoadedPlugins(); uint64_t tHot = GetTickCount64();
+    PublishLoadedPlugins(); NativeSendPluginMessage("CSSE", "*", CSSE_MSG_POST_LOAD, nullptr, 0); uint64_t tHot = GetTickCount64();
     while (g_alive.load()) {
         Sleep(25);
         PollPluginCommands();

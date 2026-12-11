@@ -3,9 +3,34 @@
 #include <cstdint>
 #include <cstddef>
 
-#define OPENMW_NATIVE_API_VERSION 17
+#define OPENMW_NATIVE_API_VERSION 18
+
+enum CSSEMessageType : uint32_t {
+    CSSE_MSG_POST_LOAD   = 1,
+    CSSE_MSG_SAVE_GAME   = 2,
+    CSSE_MSG_LOAD_GAME   = 3,
+    CSSE_MSG_DATA_LOADED = 4,
+    CSSE_MSG_USER        = 1000
+};
+
+struct CSSEMessage {
+    const char* sender;
+    uint32_t type;
+    const void* data;
+    size_t dataLen;
+};
+
+struct CSSEGameEvent {
+    const char* eventName;
+    const char* sourceId;
+    const char* targetId;
+    const char* extra;
+    double value;
+};
 
 typedef void (*OpenMWPluginCmdFn)(const char* channel, const char* payload);
+typedef void (*CSSEMessageCallback)(const CSSEMessage* msg);
+typedef void (*CSSEGameEventCallback)(const CSSEGameEvent* ev);
 
 struct OpenMWPluginAPI {
     uint32_t apiVersion;
@@ -37,6 +62,13 @@ struct OpenMWPluginAPI {
     bool (*HookVTable)(void** vtable, size_t slotIndex, void* detourFn, void** outOrigFn);
     bool (*WriteCoSaveRecord)(const char* saveSlot, const char* fourcc, const void* data, size_t len);
     size_t (*ReadCoSaveRecord)(const char* saveSlot, const char* fourcc, void* outBuf, size_t bufSize);
+    bool (*RegisterMessageListener)(const char* pluginName, CSSEMessageCallback callback);
+    bool (*SendPluginMessage)(const char* sender, const char* targetPlugin, uint32_t type, const void* data, size_t dataLen);
+    bool (*RegisterGameEventListener)(const char* eventName, CSSEGameEventCallback callback);
+    void (*DispatchGameEvent)(const char* eventName, const char* sourceId, const char* targetId, const char* extra, double value);
+    bool (*ExposeSharedInterface)(const char* interfaceName, void* ifacePtr);
+    void* (*QuerySharedInterface)(const char* interfaceName);
+    bool (*IsPluginLoaded)(const char* pluginName);
 };
 
 typedef bool (*OpenMWPluginInitFn)(const OpenMWPluginAPI* api);
