@@ -1,4 +1,4 @@
-# OpenMW_NativeLoader (v2.15.0)
+# OpenMW_NativeLoader (v2.16.0)
 
 **SKSE-style native C++20 plugin loader (`version.dll` proxy), two-way OpenMW-Lua bridge (`SDK v14`), and transparent performance/gameplay HUD for OpenMW 0.49, 0.50, and 0.51+ on Windows x64.**
 
