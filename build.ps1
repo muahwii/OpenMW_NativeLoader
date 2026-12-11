@@ -20,6 +20,7 @@ $flags = @("-O2", "-shared", "-std=c++20", "-Wall", "-Wextra", "-Werror", "-Isrc
 & x86_64-w64-mingw32-g++ @flags src\OpenMW_MemoryLab.cpp @res -o dist\OpenMW_MemoryLab.dll; if ($LASTEXITCODE -ne 0) { exit 1 }
 & x86_64-w64-mingw32-g++ @flags src\OpenMW_EngineHooks.cpp third_party\minhook\src\*.c third_party\minhook\src\hde\*.c -Ithird_party\minhook\include @res -o dist\OpenMW_EngineHooks.dll -lopengl32 -lwinmm; if ($LASTEXITCODE -ne 0) { exit 1 }
 & x86_64-w64-mingw32-g++ -O2 -std=c++20 -Wall -Wextra -Werror -Isrc -static-libgcc -static-libstdc++ src\OpenMW_NativeMonitor.cpp @res -o dist\OpenMW_NativeMonitor.exe; if ($LASTEXITCODE -ne 0) { exit 1 }
+& x86_64-w64-mingw32-g++ -O2 -std=c++20 -Wall -Wextra -Werror -mwindows -Isrc -static-libgcc -static-libstdc++ src\CSSE_Installer.cpp @res -o dist\CSSE_Installer.exe -lole32 -luuid -lshell32 -lcomdlg32; if ($LASTEXITCODE -ne 0) { exit 1 }
 if (Test-Path "examples\OpenMW_NativeExt.cpp") {
     & x86_64-w64-mingw32-g++ @flags examples\OpenMW_NativeExt.cpp third_party\minhook\src\*.c third_party\minhook\src\hde\*.c -Ithird_party\minhook\include -o dist\examples\OpenMW_NativeExt.dll; if ($LASTEXITCODE -ne 0) { exit 1 }
 }
@@ -79,7 +80,8 @@ if ($Package) {
     Write-Host "Verified docs & changelog for v$ver ($($cppSyms.Count) C++ symbols, $($luaSyms.Count) Lua symbols)"
     if (Test-Path dist\pkg) { Remove-Item dist\pkg -Recurse -Force }
     New-Item -ItemType Directory -Path dist\pkg\OpenMW_Plugins, dist\pkg\sdk, dist\pkg\examples -Force | Out-Null
-    Copy-Item dist\version.dll, dist\OpenMW_NativeMonitor.exe, dist\SHA256SUMS.txt, README.md, API_REFERENCE.md, CHANGELOG.md, LICENSE dist\pkg\
+    Copy-Item dist\version.dll, dist\OpenMW_NativeMonitor.exe, dist\CSSE_Installer.exe, dist\SHA256SUMS.txt, README.md, API_REFERENCE.md, COMPATIBILITY.md, CHANGELOG.md, LICENSE dist\pkg\
+    if (Test-Path dist\sdk_pkg) { Remove-Item dist\sdk_pkg -Recurse -Force }; New-Item -ItemType Directory -Path dist\sdk_pkg\include, dist\sdk_pkg\examples, dist\sdk_pkg\templates, dist\sdk_pkg\docs, dist\sdk_pkg\tests -Force | Out-Null; Copy-Item src\openmw_native_api.h, src\csse_common.h dist\sdk_pkg\include\; Copy-Item examples\CustomPluginTemplate.cpp, examples\sample_plugin.cssepkg.json dist\sdk_pkg\examples\; Copy-Item examples\CustomPluginTemplate.cpp dist\sdk_pkg\templates\CSSEPluginTemplate.cpp; Copy-Item examples\new_plugin.ps1, examples\build_example.ps1 dist\sdk_pkg\templates\; Copy-Item API_REFERENCE.md, COMPATIBILITY.md, CHANGELOG.md, LICENSE dist\sdk_pkg\docs\; "CSSE SDK v20 (OpenMW_NativeLoader v$ver)" | Set-Content dist\sdk_pkg\SDK_VERSION.txt -Encoding UTF8; Compress-Archive -Path dist\sdk_pkg\* -DestinationPath dist\CSSE_SDK-win64.zip -Force
     Copy-Item src\openmw_native_api.h dist\pkg\sdk\
     Copy-Item dist\OpenMW_LuaBridge.dll, dist\OpenMW_Overlay.dll, dist\OpenMW_PhysicsEngine.dll, dist\OpenMW_MemoryLab.dll, dist\OpenMW_EngineHooks.dll dist\pkg\OpenMW_Plugins\
     Copy-Item lua_mod dist\pkg\ -Recurse

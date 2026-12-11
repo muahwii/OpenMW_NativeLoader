@@ -193,7 +193,7 @@ static std::string PromptInput(HANDLE hOut, const char* prompt) {
     return std::string(buf);
 }
 int main() {
-    SetConsoleTitleA("OpenMW_NativeLoader v2.21.0 - Live Inspector & Monitor");
+    SetConsoleTitleA("OpenMW_NativeLoader v2.23.0 - Live Inspector & Monitor");
     HANDLE hOut = GetStdHandle(STD_OUTPUT_HANDLE);
     CONSOLE_CURSOR_INFO ci{ 1, FALSE }; SetConsoleCursorInfo(hOut, &ci);
     system("cls");
@@ -322,14 +322,14 @@ int main() {
                 }
             }
         } else {
-            body += "[SDK v6 Plugin Configs (OpenMW_Plugins\\*.ini)]\n" + ListPluginConfigs(kvFilter);
-            body += "\n------------------------------------------------------------\n[Loader Log Tail (OpenMW_NativeLoader.log)]\n" + ReadLogTail(kvFilter);
+            if (viewMode == 6) { body += "[CSSE Native API & 12-Event Explorer (SDK v20 — 51 C++ Symbols)]\n  LuaJIT: csse.getVersion, csse.call, csse.resolve, csse.writeCoSave, csse.readCoSave, csse.isKeyDown, csse.consumeKey, csse.execConsole\n  Events: OnActorDeath, OnActorHit, OnWeaponSwing, OnSpellCast, OnItemEquipped, OnItemAdded, OnCellChanged, OnCombatStarted, OnCombatEnded, OnPlayerLevelUp, OnGameLoaded, OnGameSaved\n  Bridge: GetPlayerSnapshot, ModActorVital, GiveItem, CastSpell, SetGameWeather, SetTimeScale, QueueMainThreadTask\n"; } else { body += "[SDK v6 Plugin Configs (OpenMW_Plugins\\*.ini)]\n" + ListPluginConfigs(kvFilter);
+            body += "\n------------------------------------------------------------\n[Loader Log Tail (OpenMW_NativeLoader.log)]\n" + ReadLogTail(kvFilter); }
         }
 
         char frame[16384]{};
         snprintf(frame, sizeof(frame),
-            "=== OpenMW_NativeLoader v2.21.0 Inspector [%s] ===\n"
-            "Views: [1] Overview  [2] PluginState KV  [3] Plugins/Cmd  [4] Event Ring  [5] Config & Log  (Active: [%d])\n"
+            "=== OpenMW_NativeLoader v2.23.0 Inspector [%s] ===\n"
+            "Views: [1] Overview  [2] KV  [3] Plugins  [4] Events  [5] Config/Log  [6] API Explorer (Active: [%d])\n"
             "========================================================================\n%s"
             "========================================================================\n"
             "Actions: [B] Beep  [R] Reload  [F] Flash  [O] Overlay  [E] Ping  [P] PLGCMD  [I] Set INI  [T] Cap FPS\n"

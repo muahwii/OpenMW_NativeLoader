@@ -1,0 +1,1 @@
+{"schema":"csse-package-v1","name":"CustomPluginTemplate","version":"1.0.0","author":"CSSE Developer","dll":"CustomPluginTemplate.dll","minSdkVersion":20,"supportedOpenMW":["0.49","0.50","0.51+"],"requiredPlugins":[],"cosaveFourCC":"CSSE"}
