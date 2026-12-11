@@ -74,6 +74,55 @@ static int __cdecl LuaNative_Ping(void* L) {
     return 1;
 }
 
+static int __cdecl LuaNative_GetVersion(void* L) {
+    if (g_luaPushNumber) g_luaPushNumber(L, static_cast<double>(g_api ? g_api->apiVersion : OPENMW_NATIVE_API_VERSION));
+    return 1;
+}
+
+static int __cdecl LuaNative_Call(void* L) {
+    size_t nLen = 0, aLen = 0;
+    const char* fn = g_luaToLString ? g_luaToLString(L, 1, &nLen) : nullptr;
+    const char* arg = g_luaToLString ? g_luaToLString(L, 2, &aLen) : "";
+    char out[1024] = {};
+    if (g_api && g_api->InvokeNativeFunction && fn) {
+        g_api->InvokeNativeFunction(fn, arg ? arg : "", out, sizeof(out));
+    }
+    if (g_luaPushString) g_luaPushString(L, out);
+    return 1;
+}
+
+static int __cdecl LuaNative_Resolve(void* L) {
+    size_t sLen = 0, pLen = 0;
+    const char* sym = g_luaToLString ? g_luaToLString(L, 1, &sLen) : nullptr;
+    const char* pat = g_luaToLString ? g_luaToLString(L, 2, &pLen) : nullptr;
+    uintptr_t addr = (g_api && g_api->ResolveAddress && sym && pat) ? g_api->ResolveAddress(sym, pat) : 0;
+    char hex[32] = {};
+    snprintf(hex, sizeof(hex), "0x%llX", (unsigned long long)addr);
+    if (g_luaPushString) g_luaPushString(L, hex);
+    return 1;
+}
+
+static int __cdecl LuaNative_WriteCoSave(void* L) {
+    size_t sLen = 0, fLen = 0, dLen = 0;
+    const char* slot = g_luaToLString ? g_luaToLString(L, 1, &sLen) : "default";
+    const char* fourcc = g_luaToLString ? g_luaToLString(L, 2, &fLen) : "CHIT";
+    const char* data = g_luaToLString ? g_luaToLString(L, 3, &dLen) : "";
+    bool ok = (g_api && g_api->WriteCoSaveRecord) ? g_api->WriteCoSaveRecord(slot, fourcc, data, dLen) : false;
+    if (g_luaPushNumber) g_luaPushNumber(L, ok ? 1.0 : 0.0);
+    return 1;
+}
+
+static int __cdecl LuaNative_ReadCoSave(void* L) {
+    size_t sLen = 0, fLen = 0;
+    const char* slot = g_luaToLString ? g_luaToLString(L, 1, &sLen) : "default";
+    const char* fourcc = g_luaToLString ? g_luaToLString(L, 2, &fLen) : "CHIT";
+    char buf[4096] = {};
+    size_t n = (g_api && g_api->ReadCoSaveRecord) ? g_api->ReadCoSaveRecord(slot, fourcc, buf, sizeof(buf) - 1) : 0;
+    buf[n] = 0;
+    if (g_luaPushString) g_luaPushString(L, buf);
+    return 1;
+}
+
 static void OnSetTargetFpsCmd(const char* channel, const char* payload) {
     (void)channel;
     if (!payload) return;
@@ -103,6 +152,11 @@ static void InjectLuaVmFunctions(void* L) {
     g_luaPushCClosure(L, &LuaNative_GetFrameMs, 0);  g_luaSetField(L, LUA_GLOBALSINDEX, "_OpenMWNative_GetFrameMs");
     g_luaPushCClosure(L, &LuaNative_GetLuaStats, 0); g_luaSetField(L, LUA_GLOBALSINDEX, "_OpenMWNative_GetLuaStats");
     g_luaPushCClosure(L, &LuaNative_Ping, 0);        g_luaSetField(L, LUA_GLOBALSINDEX, "_OpenMWNative_Ping");
+    g_luaPushCClosure(L, &LuaNative_GetVersion, 0);  g_luaSetField(L, LUA_GLOBALSINDEX, "_OpenMWNative_GetVersion");
+    g_luaPushCClosure(L, &LuaNative_Call, 0);        g_luaSetField(L, LUA_GLOBALSINDEX, "_OpenMWNative_Call");
+    g_luaPushCClosure(L, &LuaNative_Resolve, 0);     g_luaSetField(L, LUA_GLOBALSINDEX, "_OpenMWNative_Resolve");
+    g_luaPushCClosure(L, &LuaNative_WriteCoSave, 0); g_luaSetField(L, LUA_GLOBALSINDEX, "_OpenMWNative_WriteCoSave");
+    g_luaPushCClosure(L, &LuaNative_ReadCoSave, 0);  g_luaSetField(L, LUA_GLOBALSINDEX, "_OpenMWNative_ReadCoSave");
     if (g_api && g_api->Log) g_api->Log("[EngineHooks:LuaVM] Bound 4 C globals into lua_State* 0x%p", L);
 }
 

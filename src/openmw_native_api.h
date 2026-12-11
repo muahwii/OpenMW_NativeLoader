@@ -1,9 +1,9 @@
-﻿#pragma once
+#pragma once
 #include <windows.h>
 #include <cstdint>
 #include <cstddef>
 
-#define OPENMW_NATIVE_API_VERSION 16
+#define OPENMW_NATIVE_API_VERSION 17
 
 typedef void (*OpenMWPluginCmdFn)(const char* channel, const char* payload);
 
@@ -33,6 +33,10 @@ struct OpenMWPluginAPI {
     bool (*RegisterAllowedRva)(uintptr_t rva);
     bool (*InvokeRva)(uintptr_t rva, const char* sig, const uint64_t* args, uint64_t* outRet);
     bool (*SubmitAsyncTask)(const char* taskId, const char* funcName, const char* arg);
+    bool (*InvokeNativeFunction)(const char* funcName, const char* arg, char* outBuf, size_t bufSize);
+    bool (*HookVTable)(void** vtable, size_t slotIndex, void* detourFn, void** outOrigFn);
+    bool (*WriteCoSaveRecord)(const char* saveSlot, const char* fourcc, const void* data, size_t len);
+    size_t (*ReadCoSaveRecord)(const char* saveSlot, const char* fourcc, void* outBuf, size_t bufSize);
 };
 
 typedef bool (*OpenMWPluginInitFn)(const OpenMWPluginAPI* api);

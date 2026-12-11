@@ -1,4 +1,4 @@
-﻿#define NOVER
+#define NOVER
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <psapi.h>
@@ -534,6 +534,91 @@ static bool NativeRegisterNativeFunction(const char* funcName, OpenMWNativeCallF
     return true;
 }
 
+static bool NativeInvokeNativeFunction(const char* funcName, const char* arg, char* outBuf, size_t bufSize) {
+    if (!funcName || !*funcName) return false;
+    OpenMWNativeCallFn fn = nullptr;
+    {
+        std::lock_guard<std::mutex> lk(g_fnMtx);
+        auto it = g_nativeFuncs.find(funcName);
+        if (it != g_nativeFuncs.end()) fn = it->second;
+    }
+    if (!fn) {
+        if (outBuf && bufSize > 0) snprintf(outBuf, bufSize, "ERR: unknown native function");
+        return false;
+    }
+    if (outBuf && bufSize > 0) outBuf[0] = 0;
+    fn(arg ? arg : "", outBuf, bufSize);
+    return true;
+}
+
+static bool NativeHookVTable(void** vtable, size_t slotIndex, void* detourFn, void** outOrigFn) {
+    if (!vtable || !detourFn || slotIndex > 1024) return false;
+    DWORD oldProt = 0;
+    if (!VirtualProtect(&vtable[slotIndex], sizeof(void*), PAGE_EXECUTE_READWRITE, &oldProt)) return false;
+    if (outOrigFn) *outOrigFn = vtable[slotIndex];
+    vtable[slotIndex] = detourFn;
+    DWORD tmp = 0;
+    VirtualProtect(&vtable[slotIndex], sizeof(void*), oldProt, &tmp);
+    FlushInstructionCache(GetCurrentProcess(), &vtable[slotIndex], sizeof(void*));
+    return true;
+}
+
+static std::string GetHostDir() {
+    char p[MAX_PATH] = {};
+    GetModuleFileNameA(nullptr, p, MAX_PATH);
+    std::string s(p);
+    size_t sl = s.find_last_of("\\/");
+    return (sl != std::string::npos) ? s.substr(0, sl) : ".";
+}
+
+
+
+static std::string SanitizeSaveSlot(const char* slot) {
+    std::string out;
+    if (!slot) return "default";
+    for (const char* p = slot; *p && out.size() < 64; ++p) {
+        char c = *p;
+        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-') out.push_back(c);
+        else out.push_back('_');
+    }
+    return out.empty() ? "default" : out;
+}
+
+static bool NativeWriteCoSaveRecord(const char* saveSlot, const char* fourcc, const void* data, size_t len) {
+    if (!fourcc || strlen(fourcc) < 4 || (!data && len > 0) || len > (1024 * 1024)) return false;
+    std::string dir = GetHostDir() + "\\OpenMW_Plugins\\cosaves";
+    CreateDirectoryA((GetHostDir() + "\\OpenMW_Plugins").c_str(), nullptr);
+    CreateDirectoryA(dir.c_str(), nullptr);
+    std::string path = dir + "\\" + SanitizeSaveSlot(saveSlot) + "_" + std::string(fourcc, 4) + ".chitcosave";
+    FILE* f = fopen(path.c_str(), "wb");
+    if (!f) return false;
+    const char magic[8] = {'C','H','I','T','C','S','V','1'};
+    uint32_t sz = static_cast<uint32_t>(len);
+    bool ok = (fwrite(magic, 1, 8, f) == 8) && (fwrite(fourcc, 1, 4, f) == 4) &&
+              (fwrite(&sz, sizeof(sz), 1, f) == 1) && (len == 0 || fwrite(data, 1, len, f) == len);
+    fclose(f);
+    return ok;
+}
+
+static size_t NativeReadCoSaveRecord(const char* saveSlot, const char* fourcc, void* outBuf, size_t bufSize) {
+    if (!fourcc || strlen(fourcc) < 4) return 0;
+    std::string path = GetHostDir() + "\\OpenMW_Plugins\\cosaves\\" + SanitizeSaveSlot(saveSlot) + "_" + std::string(fourcc, 4) + ".chitcosave";
+    FILE* f = fopen(path.c_str(), "rb");
+    if (!f) return 0;
+    char hdr[12] = {};
+    uint32_t sz = 0;
+    if (fread(hdr, 1, 12, f) != 12 || memcmp(hdr, "CHITCSV1", 8) != 0 || memcmp(hdr + 8, fourcc, 4) != 0 ||
+        fread(&sz, sizeof(sz), 1, f) != 1 || sz > (1024 * 1024)) {
+        fclose(f);
+        return 0;
+    }
+    if (!outBuf || bufSize == 0) { fclose(f); return sz; }
+    size_t toRead = (sz < bufSize) ? sz : bufSize;
+    size_t got = (toRead > 0) ? fread(outBuf, 1, toRead, f) : 0;
+    fclose(f);
+    return got;
+}
+
 struct AsyncJob { std::string taskId, fnName, arg; };
 static std::mutex g_asyncMtx;
 static std::condition_variable g_asyncCv;
@@ -636,7 +721,7 @@ static DWORD WINAPI Loader(LPVOID) {
     for (HANDLE h = FindFirstFileA((sdir + "\\*.dll").c_str(), &fd); h != INVALID_HANDLE_VALUE;) {
         do { DeleteFileA((sdir + "\\" + fd.cFileName).c_str()); } while (FindNextFileA(h, &fd)); FindClose(h); break;
     }
-        OpenMWPluginAPI api{ OPENMW_NATIVE_API_VERSION, g_base, g_sz, &Log, &Scan, &NativeHook, &NativeUnhook, &NativeReadMemory, &NativeWriteMemory, &NativeSetSharedState, &NativeRegisterCmd, &NativeUnregisterCmd, &NativeEmitLuaEvent, &NativeGetPluginConfig, &NativeSetPluginConfig, &NativeGetPluginConfigInt, &NativeSetPluginConfigInt, &NativeIncrementPluginConfigInt, &NativeGetLoadedPluginCount, &NativeGetLoadedPluginName, &NativeResolveAddress, &NativeRegisterNativeFunction, &NativeRegisterAllowedRva, &NativeInvokeRva, &NativeSubmitAsyncTask };
+        OpenMWPluginAPI api{ OPENMW_NATIVE_API_VERSION, g_base, g_sz, &Log, &Scan, &NativeHook, &NativeUnhook, &NativeReadMemory, &NativeWriteMemory, &NativeSetSharedState, &NativeRegisterCmd, &NativeUnregisterCmd, &NativeEmitLuaEvent, &NativeGetPluginConfig, &NativeSetPluginConfig, &NativeGetPluginConfigInt, &NativeSetPluginConfigInt, &NativeIncrementPluginConfigInt, &NativeGetLoadedPluginCount, &NativeGetLoadedPluginName, &NativeResolveAddress, &NativeRegisterNativeFunction, &NativeRegisterAllowedRva, &NativeInvokeRva, &NativeSubmitAsyncTask, &NativeInvokeNativeFunction, &NativeHookVTable, &NativeWriteCoSaveRecord, &NativeReadCoSaveRecord };
     NativeRegisterCmd("CALL_NATIVE", &OnCallNativeCmd);
     NativeRegisterCmd("SCAN_PATTERN", &OnScanPatternCmd);
     NativeRegisterCmd("INVOKE_RVA", &OnInvokeRvaCmd);
