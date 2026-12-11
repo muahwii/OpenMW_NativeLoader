@@ -447,7 +447,6 @@ static void WriteRealtimeCrashReport(const char* kind, DWORD code, uintptr_t rip
         }
         }
 }
-}
 static LONG CALLBACK NativeVehHandler(PEXCEPTION_POINTERS ep) {
     if (!ep || !ep->ExceptionRecord || !ep->ContextRecord) return EXCEPTION_CONTINUE_SEARCH;
     DWORD code = ep->ExceptionRecord->ExceptionCode;
