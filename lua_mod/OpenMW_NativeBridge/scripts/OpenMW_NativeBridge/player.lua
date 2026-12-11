@@ -413,7 +413,7 @@ return { interfaceName="OpenMWNative", interface=api,
         if selfObj and selfObj.position and api.getPluginValue("physEngineActive") == "1" then
             local p = selfObj.position
             local yaw = selfObj.rotation and selfObj.rotation:getYaw() or 0
-            api.sendPluginCommand("PHYS_PLAYER", string.format("%.1f|%.1f|%.1f|%.2f", p.x, p.y, p.z, yaw))
+            local physPayload = string.format("%.1f|%.1f|%.1f|%.2f", p.x, p.y, p.z, yaw); if physPayload ~= api._lastPhysPayload then api._lastPhysPayload = physPayload; api.sendPluginCommand("PHYS_PLAYER", physPayload) end
         end
         api.endProfile("OpenMW_NativeBridge.onUpdate")
     end,
