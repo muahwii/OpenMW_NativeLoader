@@ -1,9 +1,12 @@
 local vfs = require('openmw.vfs')
 local function cmd(c) print("__OMWSE__:" .. c) end
 local function st()
-    if not vfs.fileExists("native_state.txt") then return { loaded = false } end\r\n    local f = vfs.open("native_state.txt"); if not f then return { loaded = false } end\r\n    local t = f:read("*a"); f:close()
+    if not vfs.fileExists("native_state.txt") then return { loaded = false } end
+    local f = vfs.open("native_state.txt"); if not f then return { loaded = false } end
+    local t = f:read("*a"); f:close()
     local res = {}
-    for k, v in t:gmatch("([%w_]+)=([^\r\n]*)") do res[k] = v end\r\n    res.loaded = (res.loaded == "1")
+    for k, v in t:gmatch("([%w_]+)=([^\r\n]*)") do res[k] = v end
+    res.loaded = (res.loaded == "1")
     res.apiVersion = tonumber(res.apiVersion) or 0
     res.reloadCount = tonumber(res.reloadCount) or 0
     return res
@@ -43,7 +46,10 @@ local api = {
     end,
     version = 16,
     callNative = function(fnName, arg)
-        local nm = tostring(fnName or ""):gsub("[^%w_.-]", "")\r\n        if nm == "" then return "" end\r\n        api.sendPluginCommand("CALL_NATIVE", nm .. "|" .. tostring(arg or ""):gsub("[\r\n]", " "))\r\n        return st()["ncall_" .. nm] or ""
+        local nm = tostring(fnName or ""):gsub("[^%w_.-]", "")
+        if nm == "" then return "" end
+        api.sendPluginCommand("CALL_NATIVE", nm .. "|" .. tostring(arg or ""):gsub("[\r\n]", " "))
+        return st()["ncall_" .. nm] or ""
     end,
     bindNative = function(fnList)
         local proxy = {}
@@ -54,10 +60,15 @@ local api = {
         return proxy
     end,
     scanPattern = function(symbolName, idaPattern)
-        local nm = tostring(symbolName or ""):gsub("[^%w_.-]", "")\r\n        if nm == "" then return "0x0" end\r\n        local pat = tostring(idaPattern or ""):gsub("[^0-9A-Fa-f? ]", "")\r\n        api.sendPluginCommand("SCAN_PATTERN", nm .. "|" .. pat)\r\n        return st()["addr_" .. nm] or "0x0"
+        local nm = tostring(symbolName or ""):gsub("[^%w_.-]", "")
+        if nm == "" then return "0x0" end
+        local pat = tostring(idaPattern or ""):gsub("[^0-9A-Fa-f? ]", "")
+        api.sendPluginCommand("SCAN_PATTERN", nm .. "|" .. pat)
+        return st()["addr_" .. nm] or "0x0"
     end,
     invokeRva = function(rvaHex, sig, ...)
-        local r = tostring(rvaHex or ""):gsub("^0[xX]", ""):gsub("[^0-9A-Fa-f]", "")\r\n        local sg = tostring(sig or "")
+        local r = tostring(rvaHex or ""):gsub("^0[xX]", ""):gsub("[^0-9A-Fa-f]", "")
+        local sg = tostring(sig or "")
         local validSigs = {
             v=true, vi=true, vs=true, vii=true, vis=true, vsi=true, vss=true,
             viii=true, viis=true, visi=true, viiii=true, vif=true, viff=true, vf=true,
@@ -66,7 +77,8 @@ local api = {
         }
         if r == "" or not validSigs[sg] then return "ERR: unsupported signature" end
         local argc = #sg - 1
-        local nvar = select("#", ...)\r\n        if nvar > argc then return "ERR: too many arguments" end
+        local nvar = select("#", ...)
+        if nvar > argc then return "ERR: too many arguments" end
         local parts = { r, sg }
         for idx = 1, argc do
             local ptype = sg:sub(idx + 1, idx + 1)
@@ -77,26 +89,34 @@ local api = {
                 parts[#parts + 1] = tostring(val):gsub("[\r\n|]", " ")
             end
         end
-        api.sendPluginCommand("INVOKE_RVA", table.concat(parts, "|"))\r\n        return st().lastRvaInvoke or ""
+        api.sendPluginCommand("INVOKE_RVA", table.concat(parts, "|"))
+        return st().lastRvaInvoke or ""
     end,
     submitAsyncTask = function(taskId, fnName, arg)
-        local tid = tostring(taskId or ""):gsub("[^%w_.-]", "")\r\n        local nm = tostring(fnName or ""):gsub("[^%w_.-]", "")\r\n        if tid == "" or nm == "" then return "" end\r\n        api.sendPluginCommand("SUBMIT_ASYNC", tid .. "|" .. nm .. "|" .. tostring(arg or ""):gsub("[\r\n|]", " "))\r\n        return st()["async_" .. tid] or ""
+        local tid = tostring(taskId or ""):gsub("[^%w_.-]", "")
+        local nm = tostring(fnName or ""):gsub("[^%w_.-]", "")
+        if tid == "" or nm == "" then return "" end
+        api.sendPluginCommand("SUBMIT_ASYNC", tid .. "|" .. nm .. "|" .. tostring(arg or ""):gsub("[\r\n|]", " "))
+        return st()["async_" .. tid] or ""
     end,
     peekMemoryRva = function(hexRva, len)
-        local r = tostring(hexRva or "1000"):gsub("^0[xX]", ""):gsub("[^0-9A-Fa-f]", "")\r\n        api.sendPluginCommand("MEM_PEEK", string.format("%s|%d", r ~= "" and r or "1000", math.max(1, math.min(64, math.floor(tonumber(len) or 16)))))
+        local r = tostring(hexRva or "1000"):gsub("^0[xX]", ""):gsub("[^0-9A-Fa-f]", "")
+        api.sendPluginCommand("MEM_PEEK", string.format("%s|%d", r ~= "" and r or "1000", math.max(1, math.min(64, math.floor(tonumber(len) or 16)))))
     end,
     getPeInfo = function()
         local x = st()
         return { entryRva = x.peEntryRva or "", codeBytes = tonumber(x.peCodeBytes) or 0, sections = x.peSections or "", probeHex = x.probeHex or "" }
     end,
     spawnPhysicsBody = function(id, x, y, z, vx, vy, vz, grav, groundZ)
-        local tag = tostring(id or "proj"):gsub("[^%w_-]", "")\r\n        api.sendPluginCommand("PHYS_SPAWN", string.format("%s|%.1f|%.1f|%.1f|%.1f|%.1f|%.1f|%.1f|%.1f",
+        local tag = tostring(id or "proj"):gsub("[^%w_-]", "")
+        api.sendPluginCommand("PHYS_SPAWN", string.format("%s|%.1f|%.1f|%.1f|%.1f|%.1f|%.1f|%.1f|%.1f",
             tag, tonumber(x) or 0, tonumber(y) or 0, tonumber(z) or 120,
             tonumber(vx) or 0, tonumber(vy) or 450, tonumber(vz) or 220,
             tonumber(grav) or -680, tonumber(groundZ) or 0))
     end,
     applyPhysicsImpulse = function(id, ix, iy, iz)
-        local tag = tostring(id or "proj"):gsub("[^%w_-]", "")\r\n        api.sendPluginCommand("PHYS_IMPULSE", string.format("%s|%.1f|%.1f|%.1f", tag, tonumber(ix) or 0, tonumber(iy) or 0, tonumber(iz) or 0))
+        local tag = tostring(id or "proj"):gsub("[^%w_-]", "")
+        api.sendPluginCommand("PHYS_IMPULSE", string.format("%s|%.1f|%.1f|%.1f", tag, tonumber(ix) or 0, tonumber(iy) or 0, tonumber(iz) or 0))
     end,
     getPhysicsSnapshot = function()
         local x = st()
@@ -109,7 +129,8 @@ local api = {
         }
     end,
     execLua = function(code)
-        local src = tostring(code or "")\r\n        if src == "" then return "ERR: empty code" end
+        local src = tostring(code or "")
+        if src == "" then return "ERR: empty code" end
         local loader = loadstring or load
         if not loader then return "ERR: dynamic load unavailable" end
         local okI, ifaces = pcall(require, 'openmw.interfaces')
@@ -122,11 +143,15 @@ local api = {
         local okT, typ = pcall(require, 'openmw.types'); if okT then env.types = typ end
         local fn, err = loader(src, "=LiveREPL", "t", env)
         if not fn then
-            local msg = "ERR: " .. tostring(err):gsub("[\r\n]+", " ")\r\n            cmd("EVAL_RES|" .. msg); return msg
+            local msg = "ERR: " .. tostring(err):gsub("[
+]+", " ")
+            cmd("EVAL_RES|" .. msg); return msg
         end
         if setfenv then pcall(setfenv, fn, env) end
         local ok, r1, r2 = pcall(fn)
-        local out = ok and ("OK: " .. tostring(r1 ~= nil and r1 or "nil") .. (r2 ~= nil and (", " .. tostring(r2)) or "")) or ("ERR: " .. tostring(r1):gsub("[\r\n]+", " "))\r\n        cmd("EVAL_RES|" .. out:sub(1, 300))
+        local out = ok and ("OK: " .. tostring(r1 ~= nil and r1 or "nil") .. (r2 ~= nil and (", " .. tostring(r2)) or "")) or ("ERR: " .. tostring(r1):gsub("[
+]+", " "))
+        cmd("EVAL_RES|" .. out:sub(1, 300))
         return out
     end,
     beginProfile = function(tag)
@@ -155,7 +180,8 @@ local api = {
     end,
     getLoadedPlugins = function()
         local out = {}
-        for item in tostring(st().loadedPlugins or ""):gmatch("([^,]+)") do\r\n            if item ~= "" then out[#out + 1] = item end
+        for item in tostring(st().loadedPlugins or ""):gmatch("([^,]+)") do
+            if item ~= "" then out[#out + 1] = item end
         end
         return out
     end,
@@ -188,19 +214,29 @@ local api = {
         api.setPluginConfigInt(plg, key, nxt)
         return nxt
     end,
-    startTelemetryRecording = function() cmd("TEL_START") end,\r\n    stopTelemetryRecording = function() cmd("TEL_STOP") end,\r\n    clearTelemetryLog = function() cmd("TEL_CLEAR") end,\r\n    bindKeyCommand = function(hexVk, ch, pay) if type(ch)=="string" and ch~="" then cmd("OV_BIND|" .. tostring(hexVk or "0x0"):gsub("[^0-9A-Fa-fxX]","") .. "|" .. ch:gsub("[\r\n|]","") .. "|" .. tostring(pay or ""):gsub("[\r\n]"," ")) end end,
+    startTelemetryRecording = function() cmd("TEL_START") end,
+    stopTelemetryRecording = function() cmd("TEL_STOP") end,
+    clearTelemetryLog = function() cmd("TEL_CLEAR") end,
+    bindKeyCommand = function(hexVk, ch, pay) if type(ch)=="string" and ch~="" then cmd("OV_BIND|" .. tostring(hexVk or "0x0"):gsub("[^0-9A-Fa-fxX]","") .. "|" .. ch:gsub("[\r\n|]","") .. "|" .. tostring(pay or ""):gsub("[\r\n]"," ")) end end,
     getPluginConfig = function(plg, key, defVal)
-        local p = tostring(plg or ""):gsub("[^%w_-]", "")\r\n        local k = tostring(key or ""):gsub("[^%w_.-]", "")\r\n        if p == "" or k == "" then return tostring(defVal or "") end\r\n        local cur = st()["cfg_" .. p .. "_" .. k]
+        local p = tostring(plg or ""):gsub("[^%w_-]", "")
+        local k = tostring(key or ""):gsub("[^%w_.-]", "")
+        if p == "" or k == "" then return tostring(defVal or "") end
+        local cur = st()["cfg_" .. p .. "_" .. k]
         if cur ~= nil then return tostring(cur) end
-        cmd("PLGCFG_GET|" .. p .. "|" .. k .. "|" .. tostring(defVal or ""):gsub("[\r\n]", " "))\r\n        return tostring(defVal or "")
+        cmd("PLGCFG_GET|" .. p .. "|" .. k .. "|" .. tostring(defVal or ""):gsub("[\r\n]", " "))
+        return tostring(defVal or "")
     end,
     setPluginConfig = function(plg, key, val)
-        local p = tostring(plg or ""):gsub("[^%w_-]", "")\r\n        local k = tostring(key or ""):gsub("[^%w_.-]", "")\r\n        if p ~= "" and k ~= "" then cmd("PLGCFG_SET|" .. p .. "|" .. k .. "|" .. tostring(val or ""):gsub("[\r\n]", " ")) end
+        local p = tostring(plg or ""):gsub("[^%w_-]", "")
+        local k = tostring(key or ""):gsub("[^%w_.-]", "")
+        if p ~= "" and k ~= "" then cmd("PLGCFG_SET|" .. p .. "|" .. k .. "|" .. tostring(val or ""):gsub("[\r\n]", " ")) end
     end,
     pollPluginEvents = function()
         local raw = st().pluginEvents or ""
         local out = {}
-        for item in raw:gmatch("([^;]+)") do\r\n            local seqS, ch, pay = item:match("^(%d+)|([^|]+)|(.*)$")
+        for item in raw:gmatch("([^;]+)") do
+            local seqS, ch, pay = item:match("^(%d+)|([^|]+)|(.*)$")
             local seq = tonumber(seqS)
             if seq and seq > lastEvtSeq then
                 lastEvtSeq = seq
@@ -209,23 +245,41 @@ local api = {
         end
         return out
     end,
-    sendPluginCommand = function(ch, pay) if type(ch)=="string" and ch~="" then cmd("PLGCMD|" .. ch:gsub("[\r\n|]","") .. "|" .. tostring(pay or ""):gsub("[\r\n]"," ")) end end,\r\n    getPluginValue = function(k) return tostring(st()[tostring(k or "")] or "") end,
+    sendPluginCommand = function(ch, pay) if type(ch)=="string" and ch~="" then cmd("PLGCMD|" .. ch:gsub("[\r\n|]","") .. "|" .. tostring(pay or ""):gsub("[\r\n]"," ")) end end,
+    getPluginValue = function(k) return tostring(st()[tostring(k or "")] or "") end,
     isLoaded = function() return st().loaded == true end,
     getState = st,
-    getClipboard = function() return st().clipboard or "" end,\r\n    getExeBase = function() return st().exeBase or "0x0" end,
+    getClipboard = function() return st().clipboard or "" end,
+    getExeBase = function() return st().exeBase or "0x0" end,
     getQpcMicros = function() return tonumber(st().qpcUs) or 0 end,
     getMouseVelocity = function() local x=st(); return { dx=tonumber(x.mouseDx) or 0, dy=tonumber(x.mouseDy) or 0, peakSpeed=tonumber(x.mousePeakSpd) or 0 } end,
     getWindowMetrics = function() local x=st(); return { width=tonumber(x.winW) or 0, height=tonumber(x.winH) or 0, focused=(x.focused == "1") } end,
     getSystemStats = function() local x=st(); return { ramMB=tonumber(x.ramMB) or 0, reloadCount=x.reloadCount or 0 } end,
     getRenderMetrics = function() local x=st(); return { fps=tonumber(x.realFps) or 0, frameMs=tonumber(x.frameMs) or 0, frames=tonumber(x.frames) or 0, targetFps=tonumber(x.targetFps) or 0 } end,
-    setTargetFps = function(fps) cmd(string.format("FPS_CAP|%d", math.floor(tonumber(fps) or 0))) end,\r\n    setClipboard = function(t) if type(t) == "string" then cmd("CLIP|" .. t:gsub("[\r\n]", " ")) end end,\r\n    beep = function(f, ms) cmd(string.format("BEEP|%d|%d", f or 650, ms or 60)) end,\r\n    flashWindow = function() cmd("FLASH") end,\r\n    rumble = function(l, r, ms) cmd(string.format("RUMBLE|%.2f|%.2f|%d", l or 0.5, r or 0.5, ms or 100)) end,\r\n    requestReadBytes = function(rva, len) cmd(string.format("READMEM|%s|%d", tostring(rva), len or 4)) end,\r\n    requestScan = function(pat) cmd("SCAN|" .. tostring(pat)) end,\r\n    reloadBridge = function() cmd("RELOAD") end,\r\n    reloadPlugins = function() cmd("RELOAD_DLLS") end,\r\n    getExternalCommand = function() local x=st(); return tonumber(x.extCmdSeq) or 0, x.extCmd or "" end,\r\n    toggleOverlay = function() cmd("OV_TOGGLE") end,\r\n    setOverlayBanner = function(txt, ms) if type(txt)=="string" then cmd(string.format("OV_BANNER|%d|%s", tonumber(ms) or 1500, txt:gsub("[\r\n|]"," "))) end end,\r\n    setOverlayConfig = function(x, y, hexRgb) cmd(string.format("OV_CFG|%d|%d|%s", math.floor(tonumber(x) or 18), math.floor(tonumber(y) or 18), tostring(hexRgb or "40B4FF"):gsub("[^0-9A-Fa-f]",""))) end,\r\n    playSoundFile = function(path, vol) if type(path)=="string" then cmd(string.format("SND|%d|%s", math.floor((tonumber(vol) or 1.0)*1000), path:gsub("[\r\n|]",""))) end end,
+    setTargetFps = function(fps) cmd(string.format("FPS_CAP|%d", math.floor(tonumber(fps) or 0))) end,
+    setClipboard = function(t) if type(t) == "string" then cmd("CLIP|" .. t:gsub("[\r\n]", " ")) end end,
+    beep = function(f, ms) cmd(string.format("BEEP|%d|%d", f or 650, ms or 60)) end,
+    flashWindow = function() cmd("FLASH") end,
+    rumble = function(l, r, ms) cmd(string.format("RUMBLE|%.2f|%.2f|%d", l or 0.5, r or 0.5, ms or 100)) end,
+    requestReadBytes = function(rva, len) cmd(string.format("READMEM|%s|%d", tostring(rva), len or 4)) end,
+    requestScan = function(pat) cmd("SCAN|" .. tostring(pat)) end,
+    reloadBridge = function() cmd("RELOAD") end,
+    reloadPlugins = function() cmd("RELOAD_DLLS") end,
+    getExternalCommand = function() local x=st(); return tonumber(x.extCmdSeq) or 0, x.extCmd or "" end,
+    toggleOverlay = function() cmd("OV_TOGGLE") end,
+    setOverlayBanner = function(txt, ms) if type(txt)=="string" then cmd(string.format("OV_BANNER|%d|%s", tonumber(ms) or 1500, txt:gsub("[\r\n|]"," "))) end end,
+    setOverlayConfig = function(x, y, hexRgb) cmd(string.format("OV_CFG|%d|%d|%s", math.floor(tonumber(x) or 18), math.floor(tonumber(y) or 18), tostring(hexRgb or "40B4FF"):gsub("[^0-9A-Fa-f]",""))) end,
+    playSoundFile = function(path, vol) if type(path)=="string" then cmd(string.format("SND|%d|%s", math.floor((tonumber(vol) or 1.0)*1000), path:gsub("[\r\n|]",""))) end end,
     isKeyDown = function(name)
         local bit = KEY_MAP[string.upper(tostring(name or ""))]
         local mask = tonumber(st().keyMask) or 0
         if not bit or mask == 0 then return false end
         return (math.floor(mask / bit) % 2) == 1
     end,
-    requestListFiles = function(subDir) cmd("LIST|" .. tostring(subDir or ""):gsub("[\r\n|]","")) end,\r\n    requestReadFile = function(relPath) if type(relPath)=="string" then cmd("FREAD|" .. relPath:gsub("[\r\n|]","")) end end,\r\n    writeTextFile = function(relPath, text) if type(relPath)=="string" then cmd("FWRITE|" .. relPath:gsub("[\r\n|]","") .. "|" .. tostring(text or ""):gsub("[\r\n]"," ")) end end,\r\n    getIoResult = function() return st().ioResult or "" end,
+    requestListFiles = function(subDir) cmd("LIST|" .. tostring(subDir or ""):gsub("[\r\n|]","")) end,
+    requestReadFile = function(relPath) if type(relPath)=="string" then cmd("FREAD|" .. relPath:gsub("[\r\n|]","")) end end,
+    writeTextFile = function(relPath, text) if type(relPath)=="string" then cmd("FWRITE|" .. relPath:gsub("[\r\n|]","") .. "|" .. tostring(text or ""):gsub("[\r\n]"," ")) end end,
+    getIoResult = function() return st().ioResult or "" end,
     parsePresetText = function(raw)
         local t = {}
         for k, v in tostring(raw or ""):gmatch("([%w_.-]+)%s*=%s*([^\r\n]+)") do
