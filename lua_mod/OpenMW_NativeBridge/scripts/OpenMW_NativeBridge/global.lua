@@ -143,14 +143,12 @@ local api = {
         local okT, typ = pcall(require, 'openmw.types'); if okT then env.types = typ end
         local fn, err = loader(src, "=LiveREPL", "t", env)
         if not fn then
-            local msg = "ERR: " .. tostring(err):gsub("[
-]+", " ")
+            local msg = "ERR: " .. tostring(err):gsub("[\r\n]+", " ")
             cmd("EVAL_RES|" .. msg); return msg
         end
         if setfenv then pcall(setfenv, fn, env) end
         local ok, r1, r2 = pcall(fn)
-        local out = ok and ("OK: " .. tostring(r1 ~= nil and r1 or "nil") .. (r2 ~= nil and (", " .. tostring(r2)) or "")) or ("ERR: " .. tostring(r1):gsub("[
-]+", " "))
+        local out = ok and ("OK: " .. tostring(r1 ~= nil and r1 or "nil") .. (r2 ~= nil and (", " .. tostring(r2)) or "")) or ("ERR: " .. tostring(r1):gsub("[\r\n]+", " "))
         cmd("EVAL_RES|" .. out:sub(1, 300))
         return out
     end,
