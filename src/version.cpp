@@ -39,7 +39,9 @@ static uint64_t Mtime(const std::string& p) {
     WIN32_FILE_ATTRIBUTE_DATA d{};
     return GetFileAttributesExA(p.c_str(), GetFileExInfoStandard, &d) ? (((uint64_t)d.ftLastWriteTime.dwHighDateTime << 32) | d.ftLastWriteTime.dwLowDateTime) : 0;
 }
+static std::mutex g_logMtx;
 static void Log(const char* fmt, ...) {
+    std::lock_guard<std::mutex> lk(g_logMtx);
     if (!g_log) return;
     SYSTEMTIME st; GetLocalTime(&st);
     fprintf(g_log, "[%02d:%02d:%02d.%03d] ", st.wHour, st.wMinute, st.wSecond, st.wMilliseconds);
@@ -270,7 +272,7 @@ static bool LoadShd(const std::string& nm, const std::string& src, const std::st
     char shd[MAX_PATH]; snprintf(shd, MAX_PATH, "%s\\%s.%d.hot.dll", sdir.c_str(), nm.c_str(), ++g_gen);
     if (!VerifyDllImportsPresent(src)) return false;
     if (!CopyFileA(src.c_str(), shd, FALSE)) return false;
-    HMODULE m = LoadLibraryA(shd); if (!m) { DeleteFileA(shd); return false; }
+    HMODULE m = LoadLibraryA(shd); if (!m) { Log("[CSSE:Load] LoadLibraryA failed for %s (Win32 err=%lu)", nm.c_str(), GetLastError()); DeleteFileA(shd); return false; }
     auto qry = (OpenMWPluginQueryFn)(void*)GetProcAddress(m, "OpenMWPlugin_Query");
     if (qry) {
         CSSEPluginInfo info{};
@@ -293,7 +295,7 @@ static bool LoadShd(const std::string& nm, const std::string& src, const std::st
     }
     auto ini = (OpenMWPluginInitFn)(void*)GetProcAddress(m, "OpenMWPlugin_Init");
     auto sht = (OpenMWPluginShutdownFn)GetProcAddress(m, "OpenMWPlugin_Shutdown");
-    if (!ini || !ini(&api)) { FreeLibrary(m); DeleteFileA(shd); return false; }
+    if (!ini) { Log("[CSSE:Load] Missing OpenMWPlugin_Init export in %s", nm.c_str()); FreeLibrary(m); DeleteFileA(shd); return false; } if (!ini(&api)) { Log("[CSSE:Load] OpenMWPlugin_Init returned false in %s", nm.c_str()); FreeLibrary(m); DeleteFileA(shd); return false; }
     out = { m, nm, src, shd, mt, sht }; return true;
 }
 static void UnloadShd(Plug& p) { if (p.shut) p.shut(); if (p.m) FreeLibrary(p.m); if (!p.shd.empty()) DeleteFileA(p.shd.c_str()); p.m = nullptr; }
