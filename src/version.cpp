@@ -205,6 +205,40 @@ PROXY(GetFileVersionInfoSizeA) PROXY(GetFileVersionInfoSizeExA) PROXY(GetFileVer
 PROXY(GetFileVersionInfoW) PROXY(VerFindFileA) PROXY(VerFindFileW) PROXY(VerInstallFileA) PROXY(VerInstallFileW)
 PROXY(VerLanguageNameA) PROXY(VerLanguageNameW) PROXY(VerQueryValueA) PROXY(VerQueryValueW)
 
+static bool VerifyDllImportsPresent(const std::string& dllPath) {
+    FILE* f = fopen(dllPath.c_str(), "rb");
+    if (!f) return false;
+    IMAGE_DOS_HEADER dos{};
+    if (fread(&dos, 1, sizeof(dos), f) != sizeof(dos) || dos.e_magic != IMAGE_DOS_SIGNATURE) { fclose(f); return false; }
+    fseek(f, dos.e_lfanew, SEEK_SET);
+    IMAGE_NT_HEADERS64 nt{};
+    if (fread(&nt, 1, sizeof(nt), f) != sizeof(nt) || nt.Signature != IMAGE_NT_SIGNATURE || nt.FileHeader.Machine != IMAGE_FILE_MACHINE_AMD64) { fclose(f); return false; }
+    DWORD impRva = nt.OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT].VirtualAddress;
+    if (!impRva) { fclose(f); return true; }
+    std::vector<IMAGE_SECTION_HEADER> secs(nt.FileHeader.NumberOfSections);
+    if (!secs.empty()) fread(secs.data(), sizeof(IMAGE_SECTION_HEADER), secs.size(), f);
+    auto rvaToOff = [&](DWORD rva) -> long {
+        for (const auto& s : secs) if (rva >= s.VirtualAddress && rva < s.VirtualAddress + s.Misc.VirtualSize) return (long)(s.PointerToRawData + (rva - s.VirtualAddress));
+        return -1;
+    };
+    long impOff = rvaToOff(impRva);
+    if (impOff < 0) { fclose(f); return false; }
+    for (size_t idx = 0; idx < 64; ++idx) {
+        fseek(f, impOff + (long)(idx * sizeof(IMAGE_IMPORT_DESCRIPTOR)), SEEK_SET);
+        IMAGE_IMPORT_DESCRIPTOR desc{};
+        if (fread(&desc, 1, sizeof(desc), f) != sizeof(desc) || desc.Name == 0) break;
+        long nameOff = rvaToOff(desc.Name);
+        if (nameOff < 0) continue;
+        fseek(f, nameOff, SEEK_SET);
+        char modName[128]{}; fread(modName, 1, sizeof(modName) - 1, f);
+        HMODULE hm = LoadLibraryExA(modName, nullptr, LOAD_LIBRARY_AS_DATAFILE);
+        if (!hm) { Log("[CSSE:Compat] %s requires missing DLL: %s", dllPath.c_str(), modName); fclose(f); return false; }
+        FreeLibrary(hm);
+    }
+    fclose(f);
+    return true;
+}
+
 static bool CheckPluginDeps(const char* csvDeps) {
     if (!csvDeps || !*csvDeps) return true;
     const char* p = csvDeps;
@@ -233,7 +267,7 @@ static bool CheckPluginDeps(const char* csvDeps) {
 static bool LoadShd(const std::string& nm, const std::string& src, const std::string& sdir, const OpenMWPluginAPI& api, Plug& out) {
     uint64_t mt = Mtime(src); if (!mt) return false;
     char shd[MAX_PATH]; snprintf(shd, MAX_PATH, "%s\\%s.%d.hot.dll", sdir.c_str(), nm.c_str(), ++g_gen);
-    if (!CopyFileA(src.c_str(), shd, FALSE)) return false;
+    if (!VerifyDllImportsPresent(src)) return false; if (!CopyFileA(src.c_str(), shd, FALSE)) return false;
     HMODULE m = LoadLibraryA(shd); if (!m) { DeleteFileA(shd); return false; }
     auto qry = (OpenMWPluginQueryFn)(void*)GetProcAddress(m, "OpenMWPlugin_Query");
     if (qry) {
@@ -1078,7 +1112,7 @@ static DWORD WINAPI Loader(LPVOID) {
     for (HANDLE h = FindFirstFileA((pdir + "\\*.dll").c_str(), &fd); h != INVALID_HANDLE_VALUE;) {
         do {
             if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
-            Plug pl{};
+            Plug pl{}; Log("[LOAD] Probing %s...", fd.cFileName);
             if (LoadShd(fd.cFileName, pdir + "\\" + fd.cFileName, sdir, api, pl)) { Log("[OK] Shadow-loaded: %s", fd.cFileName); g_plugs.push_back(pl); } else { Log("[FAIL] Plugin failed to load: %s", fd.cFileName); }
         } while (FindNextFileA(h, &fd)); FindClose(h); break;
     }
