@@ -193,7 +193,7 @@ static std::string PromptInput(HANDLE hOut, const char* prompt) {
     return std::string(buf);
 }
 int main() {
-    SetConsoleTitleA("OpenMW_NativeLoader v2.19.0 - Live Inspector & Monitor");
+    SetConsoleTitleA("OpenMW_NativeLoader v2.21.0 - Live Inspector & Monitor");
     HANDLE hOut = GetStdHandle(STD_OUTPUT_HANDLE);
     CONSOLE_CURSOR_INFO ci{ 1, FALSE }; SetConsoleCursorInfo(hOut, &ci);
     system("cls");
@@ -328,7 +328,7 @@ int main() {
 
         char frame[16384]{};
         snprintf(frame, sizeof(frame),
-            "=== OpenMW_NativeLoader v2.19.0 Inspector [%s] ===\n"
+            "=== OpenMW_NativeLoader v2.21.0 Inspector [%s] ===\n"
             "Views: [1] Overview  [2] PluginState KV  [3] Plugins/Cmd  [4] Event Ring  [5] Config & Log  (Active: [%d])\n"
             "========================================================================\n%s"
             "========================================================================\n"
