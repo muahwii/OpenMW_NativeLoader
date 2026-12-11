@@ -307,6 +307,11 @@ return { interfaceName="OpenMWNative", interface=api,
     engineHandlers={
     onInit=function()
         cmd("SYNC")
+        if type(_G.csse) == "table" and type(_G.csse.getVersion) == "function" then
+            local v = _G.csse.getVersion()
+            local rep = type(_G.csse.execConsole) == "function" and _G.csse.execConsole("csse_ver") or ""
+            print(string.format("[CSSE:Live] C-VM SDK=%s | %s", tostring(v), tostring(rep)))
+        end
         api.onEvent("csse_mod_vital", function(pay)
             local who, vit, d = tostring(pay or ""):match("^([^|]*)|([^|]+)|([%-%d%.]+)$")
             local dv = tonumber(d) or 0
