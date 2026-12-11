@@ -1,3 +1,6 @@
+## v2.14.0
+- **Non-Blocking XInput Controller Rumble (`RUMBLE|<left>|<right>|<ms>`):** Added `XInputSetState` motor control and automatic `GetTickCount64()` timed motor shutoff in `OpenMW_LuaBridge.cpp`'s worker loop (with clean zero-motor reset on shutdown) so `I.OpenMWNative.rumble(...)` and `Precision & Momentum` haptics drive XInput controllers without blocking the bridge thread.
+
 ## v2.13.0
 - **Security & FFI Hardening for `InvokeRva` / `I.OpenMWNative.invokeRva`:** Added PE `IMAGE_SCN_MEM_EXECUTE` section validation and an explicit RVA allowlist (`RegisterAllowedRva(rva)` on `OpenMWPluginAPI` + automatic registration via `ResolveAddress` / `OpenMW_AddressDB.ini`), strict signature validation in both Lua and C++, and `nil`-safe positional argument preservation in `invokeRva`.
 - Clarified `API_REFERENCE.md` wording to distinguish `OpenMWPluginAPI` methods from OpenMW engine symbols.

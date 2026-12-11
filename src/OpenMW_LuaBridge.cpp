@@ -1,5 +1,8 @@
 ﻿#define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <xinput.h>
+#include <algorithm>
+#include <cmath>
 #include <psapi.h>
 #include <mmsystem.h>
 #include <cstdio>
@@ -19,6 +22,8 @@ static std::atomic<bool> g_run{false};
 static std::thread g_th;
 static int g_reloads = 0;
 static std::string g_mem, g_scan = "0x0", g_logPath, g_statePath, g_lastWritten; static HANDLE g_hMap = nullptr; static char* g_pMap = nullptr; static HANDLE g_hCmdMap = nullptr; static char* g_pCmdMap = nullptr; static uint32_t g_lastExtSeq = 0, g_luaExtSeq = 0; static std::string g_luaExtCmd, g_ovBanner, g_userDataDir, g_ioResult; static uint64_t g_ovBannerUntil = 0; static int g_ovToggle = 0, g_ovRec = 0, g_ovX = 18, g_ovY = 18, g_targetFps = 0; static uint32_t g_ovRecClear = 0; static double g_realFps = 0.0, g_frameMs = 0.0; static uint64_t g_frameCnt = 0; static HANDLE g_hFrameMap = nullptr; static const char* g_pFrameMap = nullptr; static HANDLE g_hPlugStateMap = nullptr; static const char* g_pPlugStateMap = nullptr; static HANDLE g_hPlugEvtMap = nullptr; static const char* g_pPlugEvtMap = nullptr; static HANDLE g_hPlugCmdOut = nullptr; static char* g_pPlugCmdOut = nullptr; static uint32_t g_plugCmdSeq = 0; static std::string g_ovColor = "40B4FF"; static uint32_t g_keyMask = 0, g_sndId = 0; static int g_winW = 0, g_winH = 0, g_focused = 0; static uint32_t g_ramMB = 0; static double g_peakMouseSpd = 0.0, g_lastMouseDx = 0.0, g_lastMouseDy = 0.0; static uint64_t g_qpcUs = 0;
+static uint64_t g_rumbleUntil = 0;
+static bool g_rumbleActive = false;
 
 static uint64_t FileTimeU64(const std::string& path) {
     WIN32_FILE_ATTRIBUTE_DATA d{};
@@ -215,7 +220,28 @@ static void BackupNewestSave(const std::string& exeDir) {
 }
 
 static void Exec(const std::string& c) {
-    if (c.rfind("CLIP|", 0) == 0) { SetClip(c.substr(5)); WriteState(); }
+    if (c.rfind("RUMBLE|", 0) == 0) {
+        float left = 0.0f, right = 0.0f;
+        int ms = 100;
+        if (sscanf(c.c_str() + 7, "%f|%f|%d", &left, &right, &ms) == 3 &&
+            std::isfinite(left) && std::isfinite(right)) {
+            left = std::clamp(left, 0.0f, 1.0f);
+            right = std::clamp(right, 0.0f, 1.0f);
+            ms = std::clamp(ms, 0, 5000);
+
+            XINPUT_VIBRATION vibration{};
+            vibration.wLeftMotorSpeed = static_cast<WORD>(left * 65535.0f);
+            vibration.wRightMotorSpeed = static_cast<WORD>(right * 65535.0f);
+
+            if (XInputSetState(0, &vibration) == ERROR_SUCCESS) {
+                g_rumbleActive = (ms > 0);
+                g_rumbleUntil = g_rumbleActive
+                    ? GetTickCount64() + static_cast<uint64_t>(ms)
+                    : 0;
+            }
+        }
+    }
+    else if (c.rfind("CLIP|", 0) == 0) { SetClip(c.substr(5)); WriteState(); }
     else if (c == "SYNC") { DiscoverPaths(); WriteState(); }
     else if (c == "BACKUP_SAVE") { char exe[MAX_PATH]{}; GetModuleFileNameA(nullptr, exe, MAX_PATH); BackupNewestSave(DirName(exe)); }
     else if (c.rfind("EVAL_RES|", 0) == 0 && g_api && g_api->SetSharedState) {
@@ -376,6 +402,12 @@ static void Loop() {
             }
             CloseHandle(h);
         }
+        if (g_rumbleActive && GetTickCount64() >= g_rumbleUntil) {
+            XINPUT_VIBRATION stop{};
+            XInputSetState(0, &stop);
+            g_rumbleActive = false;
+            g_rumbleUntil = 0;
+        }
         Sleep(5);
     }
 }
@@ -385,4 +417,10 @@ extern "C" __declspec(dllexport) bool OpenMWPlugin_Init(const OpenMWPluginAPI* a
     if (g_api && g_api->Log) g_api->Log("[OpenMW_LuaBridge] Portable API v2 ready (Log=%s).", g_logPath.c_str());
     g_run.store(true); g_th = std::thread(Loop); return true;
 }
-extern "C" __declspec(dllexport) void OpenMWPlugin_Shutdown() { g_run.store(false); if (g_th.joinable()) g_th.join(); if (g_pMap) { UnmapViewOfFile(g_pMap); g_pMap = nullptr; } if (g_hMap) { CloseHandle(g_hMap); g_hMap = nullptr; } if (g_pCmdMap) { UnmapViewOfFile(g_pCmdMap); g_pCmdMap = nullptr; } if (g_hCmdMap) { CloseHandle(g_hCmdMap); g_hCmdMap = nullptr; } }
+extern "C" __declspec(dllexport) void OpenMWPlugin_Shutdown() { g_run.store(false); if (g_th.joinable()) g_th.join();
+    if (g_rumbleActive) {
+        XINPUT_VIBRATION stop{};
+        XInputSetState(0, &stop);
+        g_rumbleActive = false;
+    }
+    if (g_pMap) { UnmapViewOfFile(g_pMap); g_pMap = nullptr; } if (g_hMap) { CloseHandle(g_hMap); g_hMap = nullptr; } if (g_pCmdMap) { UnmapViewOfFile(g_pCmdMap); g_pCmdMap = nullptr; } if (g_hCmdMap) { CloseHandle(g_hCmdMap); g_hCmdMap = nullptr; } }
