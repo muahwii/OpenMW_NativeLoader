@@ -1,4 +1,4 @@
-local vfs = require('openmw.vfs')
+﻿local vfs = require('openmw.vfs')
 local function cmd(c) print("__OMWSE__:" .. c) end
 local function st()
     if not vfs.fileExists("native_state.txt") then return { loaded = false } end
@@ -72,7 +72,7 @@ local api = {
         local validSigs = {
             v=true, vi=true, vs=true, vii=true, vis=true, vsi=true, vss=true,
             viii=true, viis=true, visi=true, viiii=true, vif=true, viff=true, vf=true,
-            i=true, ii=true, is=true, iii=true, iis=true, isi=true, iiii=true, if=true, iff=true,
+            i=true, ii=true, is=true, iii=true, iis=true, isi=true, iiii=true, ['if']=true, iff=true,
             f=true, ff=true, fi=true, fif=true
         }
         if r == "" or not validSigs[sg] then return "ERR: unsupported signature" end
