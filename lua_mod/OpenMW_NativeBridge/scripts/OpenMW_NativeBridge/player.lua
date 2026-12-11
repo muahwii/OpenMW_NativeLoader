@@ -64,13 +64,28 @@ local api = {
         api.sendPluginCommand("SCAN_PATTERN", nm .. "|" .. pat)
         return st()["addr_" .. nm] or "0x0"
     end,
-    invokeRva = function(rvaHex, sig, a1, a2, a3, a4)
+    invokeRva = function(rvaHex, sig, ...)
         local r = tostring(rvaHex or ""):gsub("^0[xX]", ""):gsub("[^0-9A-Fa-f]", "")
-        local sg = tostring(sig or ""):gsub("[^ivfs]", "")
-        if r == "" or sg == "" then return "" end
+        local sg = tostring(sig or "")
+        local validSigs = {
+            v=true, vi=true, vs=true, vii=true, vis=true, vsi=true, vss=true,
+            viii=true, viis=true, visi=true, viiii=true, vif=true, viff=true, vf=true,
+            i=true, ii=true, is=true, iii=true, iis=true, isi=true, iiii=true, if=true, iff=true,
+            f=true, ff=true, fi=true, fif=true
+        }
+        if r == "" or not validSigs[sg] then return "ERR: unsupported signature" end
+        local argc = #sg - 1
+        local nvar = select("#", ...)
+        if nvar > argc then return "ERR: too many arguments" end
         local parts = { r, sg }
-        for _, v in ipairs({ a1, a2, a3, a4 }) do
-            if v ~= nil then parts[#parts + 1] = tostring(v):gsub("|", " ") end
+        for idx = 1, argc do
+            local ptype = sg:sub(idx + 1, idx + 1)
+            local val = (idx <= nvar) and select(idx, ...) or nil
+            if val == nil then
+                parts[#parts + 1] = (ptype == "s") and "" or "0"
+            else
+                parts[#parts + 1] = tostring(val):gsub("[\r\n|]", " ")
+            end
         end
         api.sendPluginCommand("INVOKE_RVA", table.concat(parts, "|"))
         return st().lastRvaInvoke or ""

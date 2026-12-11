@@ -1,3 +1,7 @@
+## v2.13.0
+- **Security & FFI Hardening for `InvokeRva` / `I.OpenMWNative.invokeRva`:** Added PE `IMAGE_SCN_MEM_EXECUTE` section validation and an explicit RVA allowlist (`RegisterAllowedRva(rva)` on `OpenMWPluginAPI` + automatic registration via `ResolveAddress` / `OpenMW_AddressDB.ini`), strict signature validation in both Lua and C++, and `nil`-safe positional argument preservation in `invokeRva`.
+- Clarified `API_REFERENCE.md` wording to distinguish `OpenMWPluginAPI` methods from OpenMW engine symbols.
+
 ## v2.12.0
 - **SDK v15 AOB Pattern Database & Multi-Arg x64 RVA Caller (`28` C++ symbols, `60` Lua methods):** Added `pattern_<symbolName>=<IDA AOB>` auto-resolution and caching in `OpenMW_AddressDB.ini`, `InvokeRva` in `OpenMWPluginAPI`, and `I.OpenMWNative.scanPattern(...)` / `I.OpenMWNative.invokeRva(...)` in `OpenMW_NativeBridge`.
 - Fixed a newline escaping edge case in `I.OpenMWNative.callNative(...)` across `player.lua` and `global.lua`.

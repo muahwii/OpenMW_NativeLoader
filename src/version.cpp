@@ -10,6 +10,7 @@
 #include <atomic>
 #include <map>
 #include <mutex>
+#include <set>
 #include "openmw_native_api.h"
 
 static HMODULE g_rv = nullptr;
@@ -358,6 +359,37 @@ typedef void (*OpenMWNativeCallFn)(const char* arg, char* outBuf, size_t bufSize
 static std::mutex g_fnMtx;
 static std::map<std::string, OpenMWNativeCallFn> g_nativeFuncs;
 
+static std::set<uintptr_t> g_allowedRvas;
+
+static bool IsExecutableRva(uintptr_t rva) {
+    if (!g_base || !rva || rva >= g_sz) return false;
+    auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(g_base);
+    if (dos->e_magic != IMAGE_DOS_SIGNATURE) return false;
+    auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(g_base + dos->e_lfanew);
+    if (nt->Signature != IMAGE_NT_SIGNATURE) return false;
+    const IMAGE_SECTION_HEADER* sec = IMAGE_FIRST_SECTION(nt);
+    for (WORD i = 0; i < nt->FileHeader.NumberOfSections; ++i) {
+        uintptr_t start = sec[i].VirtualAddress;
+        uintptr_t span = sec[i].Misc.VirtualSize ? sec[i].Misc.VirtualSize : sec[i].SizeOfRawData;
+        if (rva >= start && rva < (start + span)) {
+            return (sec[i].Characteristics & IMAGE_SCN_MEM_EXECUTE) != 0;
+        }
+    }
+    return false;
+}
+
+static bool NativeRegisterAllowedRva(uintptr_t rva) {
+    if (!IsExecutableRva(rva)) return false;
+    std::lock_guard<std::mutex> lk(g_fnMtx);
+    g_allowedRvas.insert(rva);
+    return true;
+}
+
+static bool IsRvaAllowed(uintptr_t rva) {
+    std::lock_guard<std::mutex> lk(g_fnMtx);
+    return g_allowedRvas.find(rva) != g_allowedRvas.end();
+}
+
 static uintptr_t NativeResolveAddress(const char* symbolName, const char* idaPattern) {
     if (!symbolName || !*symbolName) return 0;
     char mod[MAX_PATH]{}; GetModuleFileNameA(nullptr, mod, MAX_PATH);
@@ -374,6 +406,7 @@ static uintptr_t NativeResolveAddress(const char* symbolName, const char* idaPat
             if (strncmp(line, key, strlen(key)) == 0) {
                 uintptr_t rva = (uintptr_t)strtoull(line + strlen(key), nullptr, 16);
                 fclose(f);
+                if (rva && IsExecutableRva(rva)) NativeRegisterAllowedRva(rva);
                 return rva ? (g_base + rva) : 0;
             }
             if (strncmp(line, patKey, strlen(patKey)) == 0) {
@@ -385,6 +418,7 @@ static uintptr_t NativeResolveAddress(const char* symbolName, const char* idaPat
     const char* usePat = (idaPattern && *idaPattern) ? idaPattern : iniPat;
     uintptr_t addr = (usePat && *usePat) ? Scan(usePat) : 0;
     if (addr > g_base) {
+        NativeRegisterAllowedRva(addr - g_base);
         if (FILE* f = fopen(dbPath.c_str(), "ab")) {
             fprintf(f, "%s0x%llX\n", key, (unsigned long long)(addr - g_base));
             fclose(f);
@@ -394,7 +428,7 @@ static uintptr_t NativeResolveAddress(const char* symbolName, const char* idaPat
 }
 
 static bool NativeInvokeRva(uintptr_t rva, const char* sig, const uint64_t* args, uint64_t* outRet) {
-    if (!rva || rva >= g_sz || !sig || !*sig) return false;
+    if (!IsExecutableRva(rva) || !IsRvaAllowed(rva) || !sig || !*sig) return false;
     uintptr_t fnAddr = g_base + rva;
     char retType = sig[0];
     const char* p = sig + 1;
@@ -412,6 +446,8 @@ static bool NativeInvokeRva(uintptr_t rva, const char* sig, const uint64_t* args
         double dr = 0.0;
         if (strcmp(p, "") == 0) dr = reinterpret_cast<double(*)()>(fnAddr)();
         else if (strcmp(p, "f") == 0) dr = reinterpret_cast<double(*)(double)>(fnAddr)(d0);
+        else if (strcmp(p, "ff") == 0) dr = reinterpret_cast<double(*)(double, double)>(fnAddr)(d0, d1);
+        else if (strcmp(p, "i") == 0) dr = reinterpret_cast<double(*)(uint64_t)>(fnAddr)(a0);
         else if (strcmp(p, "ff") == 0) dr = reinterpret_cast<double(*)(double, double)>(fnAddr)(d0, d1);
         else if (strcmp(p, "i") == 0) dr = reinterpret_cast<double(*)(uint64_t)>(fnAddr)(a0);
         else if (strcmp(p, "if") == 0) dr = reinterpret_cast<double(*)(uint64_t, double)>(fnAddr)(a0, d1);
@@ -475,7 +511,7 @@ static void OnInvokeRvaCmd(const char*, const char* pay) {
         }
     }
     uint64_t outRet = 0;
-    char res[128] = "ERR: invalid RVA or sig";
+    char res[128] = "ERR: unallowed/non-exec RVA or invalid sig";
     if (NativeInvokeRva(rva, sig.c_str(), args, &outRet)) {
         if (sig[0] == 'f') {
             double dv = 0.0; memcpy(&dv, &outRet, sizeof(double));
@@ -542,7 +578,7 @@ static DWORD WINAPI Loader(LPVOID) {
     for (HANDLE h = FindFirstFileA((sdir + "\\*.dll").c_str(), &fd); h != INVALID_HANDLE_VALUE;) {
         do { DeleteFileA((sdir + "\\" + fd.cFileName).c_str()); } while (FindNextFileA(h, &fd)); FindClose(h); break;
     }
-        OpenMWPluginAPI api{ OPENMW_NATIVE_API_VERSION, g_base, g_sz, &Log, &Scan, &NativeHook, &NativeUnhook, &NativeReadMemory, &NativeWriteMemory, &NativeSetSharedState, &NativeRegisterCmd, &NativeUnregisterCmd, &NativeEmitLuaEvent, &NativeGetPluginConfig, &NativeSetPluginConfig, &NativeGetPluginConfigInt, &NativeSetPluginConfigInt, &NativeIncrementPluginConfigInt, &NativeGetLoadedPluginCount, &NativeGetLoadedPluginName, &NativeResolveAddress, &NativeRegisterNativeFunction, &NativeInvokeRva };
+        OpenMWPluginAPI api{ OPENMW_NATIVE_API_VERSION, g_base, g_sz, &Log, &Scan, &NativeHook, &NativeUnhook, &NativeReadMemory, &NativeWriteMemory, &NativeSetSharedState, &NativeRegisterCmd, &NativeUnregisterCmd, &NativeEmitLuaEvent, &NativeGetPluginConfig, &NativeSetPluginConfig, &NativeGetPluginConfigInt, &NativeSetPluginConfigInt, &NativeIncrementPluginConfigInt, &NativeGetLoadedPluginCount, &NativeGetLoadedPluginName, &NativeResolveAddress, &NativeRegisterNativeFunction, &NativeRegisterAllowedRva, &NativeInvokeRva };
     NativeRegisterCmd("CALL_NATIVE", &OnCallNativeCmd);
     NativeRegisterCmd("SCAN_PATTERN", &OnScanPatternCmd);
     NativeRegisterCmd("INVOKE_RVA", &OnInvokeRvaCmd);

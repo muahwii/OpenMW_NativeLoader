@@ -27,7 +27,7 @@ if (Test-Path "examples\CustomPluginTemplate.cpp") {
 }
 Get-ChildItem dist -Recurse -Include *.dll,*.exe | ForEach-Object { $h=(Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(); "$h  $($_.Name) ($($_.Length) B)" } | Tee-Object -FilePath dist\SHA256SUMS.txt
 if ($Test) {
-    $abiSrc = "#include <cstddef>`n#include `"openmw_native_api.h`"`nstatic_assert(OPENMW_NATIVE_API_VERSION == 15, `"Expected SDK v15`");`nstatic_assert(offsetof(OpenMWPluginAPI, InvokeRva) > offsetof(OpenMWPluginAPI, RegisterNativeFunction), `"ABI layout`");`nint main() { OpenMWPluginAPI api{}; api.apiVersion = OPENMW_NATIVE_API_VERSION; return (api.apiVersion == 15) ? 0 : 1; }"
+    $abiSrc = "#include <cstddef>`n#include `"openmw_native_api.h`"`nstatic_assert(OPENMW_NATIVE_API_VERSION == 15, `"Expected SDK v15`");`nstatic_assert(offsetof(OpenMWPluginAPI, InvokeRva) > offsetof(OpenMWPluginAPI, RegisterAllowedRva), `"ABI layout`");`nint main() { OpenMWPluginAPI api{}; api.apiVersion = OPENMW_NATIVE_API_VERSION; return (api.apiVersion == 15) ? 0 : 1; }"
     Set-Content "dist\_abi_test.cpp" $abiSrc -Encoding UTF8
     & x86_64-w64-mingw32-g++ -O2 -std=c++20 -Wall -Wextra -Werror -Isrc -static-libgcc -static-libstdc++ dist\_abi_test.cpp -o dist\_abi_test.exe; if ($LASTEXITCODE -ne 0) { exit 1 }
     & .\dist\_abi_test.exe; if ($LASTEXITCODE -ne 0) { exit 1 }

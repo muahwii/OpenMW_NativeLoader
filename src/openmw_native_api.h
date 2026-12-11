@@ -30,6 +30,7 @@ struct OpenMWPluginAPI {
     bool (*GetLoadedPluginName)(size_t index, char* outBuf, size_t bufSize);
     uintptr_t (*ResolveAddress)(const char* symbolName, const char* idaPattern);
     bool (*RegisterNativeFunction)(const char* funcName, void (*fn)(const char* arg, char* outBuf, size_t bufSize));
+    bool (*RegisterAllowedRva)(uintptr_t rva);
     bool (*InvokeRva)(uintptr_t rva, const char* sig, const uint64_t* args, uint64_t* outRet);
 };
 
