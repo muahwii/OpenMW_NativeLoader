@@ -271,7 +271,7 @@ static int __cdecl Detour_LuaPcall(void* L, int nargs, int nresults, int errfunc
             g_luaGetField(L, -1, "csse");
             int t = g_luaType(L, -1);
             g_luaSetTop(L, -2);
-            if (t == 0) { g_luaGetField(L, -10002, "csse"); g_luaSetField(L, -2, "csse"); }
+            if (t == 0) { g_luaGetField(L, -10002, "csse"); g_luaSetField(L, -2, "csse"); } g_luaGetField(L, -1, "_G"); if (g_luaType(L, -1) == 5) { g_luaGetField(L, -10002, "csse"); g_luaSetField(L, -2, "csse"); } g_luaSetTop(L, -2);
         }
         g_luaSetTop(L, -2);
     }
