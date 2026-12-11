@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <cstddef>
 
-#define OPENMW_NATIVE_API_VERSION 14
+#define OPENMW_NATIVE_API_VERSION 15
 
 typedef void (*OpenMWPluginCmdFn)(const char* channel, const char* payload);
 
@@ -30,6 +30,7 @@ struct OpenMWPluginAPI {
     bool (*GetLoadedPluginName)(size_t index, char* outBuf, size_t bufSize);
     uintptr_t (*ResolveAddress)(const char* symbolName, const char* idaPattern);
     bool (*RegisterNativeFunction)(const char* funcName, void (*fn)(const char* arg, char* outBuf, size_t bufSize));
+    bool (*InvokeRva)(uintptr_t rva, const char* sig, const uint64_t* args, uint64_t* outRet);
 };
 
 typedef bool (*OpenMWPluginInitFn)(const OpenMWPluginAPI* api);

@@ -42,12 +42,11 @@ local api = {
             if fn == nil or list[i] == fn then table.remove(list, i) end
         end
     end,
-    version = 14,
+    version = 15,
     callNative = function(fnName, arg)
         local nm = tostring(fnName or ""):gsub("[^%w_.-]", "")
         if nm == "" then return "" end
-        api.sendPluginCommand("CALL_NATIVE", nm .. "|" .. tostring(arg or ""):gsub("[
-]", " "))
+        api.sendPluginCommand("CALL_NATIVE", nm .. "|" .. tostring(arg or ""):gsub("[\r\n]", " "))
         return st()["ncall_" .. nm] or ""
     end,
     bindNative = function(fnList)
@@ -57,6 +56,24 @@ local api = {
             proxy[nm] = function(arg) return api.callNative(nm, arg) end
         end
         return proxy
+    end,
+    scanPattern = function(symbolName, idaPattern)
+        local nm = tostring(symbolName or ""):gsub("[^%w_.-]", "")
+        if nm == "" then return "0x0" end
+        local pat = tostring(idaPattern or ""):gsub("[^0-9A-Fa-f? ]", "")
+        api.sendPluginCommand("SCAN_PATTERN", nm .. "|" .. pat)
+        return st()["addr_" .. nm] or "0x0"
+    end,
+    invokeRva = function(rvaHex, sig, a1, a2, a3, a4)
+        local r = tostring(rvaHex or ""):gsub("^0[xX]", ""):gsub("[^0-9A-Fa-f]", "")
+        local sg = tostring(sig or ""):gsub("[^ivfs]", "")
+        if r == "" or sg == "" then return "" end
+        local parts = { r, sg }
+        for _, v in ipairs({ a1, a2, a3, a4 }) do
+            if v ~= nil then parts[#parts + 1] = tostring(v):gsub("|", " ") end
+        end
+        api.sendPluginCommand("INVOKE_RVA", table.concat(parts, "|"))
+        return st().lastRvaInvoke or ""
     end,
     peekMemoryRva = function(hexRva, len)
         local r = tostring(hexRva or "1000"):gsub("^0[xX]", ""):gsub("[^0-9A-Fa-f]", "")

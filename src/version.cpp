@@ -363,19 +363,27 @@ static uintptr_t NativeResolveAddress(const char* symbolName, const char* idaPat
     char mod[MAX_PATH]{}; GetModuleFileNameA(nullptr, mod, MAX_PATH);
     if (char* sl = strrchr(mod, '\\')) *(sl + 1) = 0;
     std::string dbPath = std::string(mod) + "OpenMW_Plugins\\OpenMW_AddressDB.ini";
-    char key[160]{}; snprintf(key, sizeof(key), "%zu_%s=", g_sz, symbolName);
+    char key[160]{}, patKey[160]{}, iniPat[384]{};
+    snprintf(key, sizeof(key), "%zu_%s=", g_sz, symbolName);
+    snprintf(patKey, sizeof(patKey), "pattern_%s=", symbolName);
     if (FILE* f = fopen(dbPath.c_str(), "rb")) {
         char line[512]{};
         while (fgets(line, sizeof(line), f)) {
+            size_t len = strlen(line);
+            while (len > 0 && (line[len - 1] == '\r' || line[len - 1] == '\n')) line[--len] = 0;
             if (strncmp(line, key, strlen(key)) == 0) {
                 uintptr_t rva = (uintptr_t)strtoull(line + strlen(key), nullptr, 16);
                 fclose(f);
                 return rva ? (g_base + rva) : 0;
             }
+            if (strncmp(line, patKey, strlen(patKey)) == 0) {
+                snprintf(iniPat, sizeof(iniPat), "%s", line + strlen(patKey));
+            }
         }
         fclose(f);
     }
-    uintptr_t addr = (idaPattern && *idaPattern) ? Scan(idaPattern) : 0;
+    const char* usePat = (idaPattern && *idaPattern) ? idaPattern : iniPat;
+    uintptr_t addr = (usePat && *usePat) ? Scan(usePat) : 0;
     if (addr > g_base) {
         if (FILE* f = fopen(dbPath.c_str(), "ab")) {
             fprintf(f, "%s0x%llX\n", key, (unsigned long long)(addr - g_base));
@@ -383,6 +391,101 @@ static uintptr_t NativeResolveAddress(const char* symbolName, const char* idaPat
         }
     }
     return addr;
+}
+
+static bool NativeInvokeRva(uintptr_t rva, const char* sig, const uint64_t* args, uint64_t* outRet) {
+    if (!rva || rva >= g_sz || !sig || !*sig) return false;
+    uintptr_t fnAddr = g_base + rva;
+    char retType = sig[0];
+    const char* p = sig + 1;
+    size_t n = strlen(p);
+    if (n > 4) return false;
+    uint64_t a0 = (n > 0 && args) ? args[0] : 0;
+    uint64_t a1 = (n > 1 && args) ? args[1] : 0;
+    uint64_t a2 = (n > 2 && args) ? args[2] : 0;
+    uint64_t a3 = (n > 3 && args) ? args[3] : 0;
+    double d0 = 0.0, d1 = 0.0, d2 = 0.0, d3 = 0.0;
+    memcpy(&d0, &a0, sizeof(double)); memcpy(&d1, &a1, sizeof(double));
+    memcpy(&d2, &a2, sizeof(double)); memcpy(&d3, &a3, sizeof(double));
+    uint64_t ret = 0;
+    if (retType == 'f') {
+        double dr = 0.0;
+        if (strcmp(p, "") == 0) dr = reinterpret_cast<double(*)()>(fnAddr)();
+        else if (strcmp(p, "f") == 0) dr = reinterpret_cast<double(*)(double)>(fnAddr)(d0);
+        else if (strcmp(p, "ff") == 0) dr = reinterpret_cast<double(*)(double, double)>(fnAddr)(d0, d1);
+        else if (strcmp(p, "i") == 0) dr = reinterpret_cast<double(*)(uint64_t)>(fnAddr)(a0);
+        else if (strcmp(p, "if") == 0) dr = reinterpret_cast<double(*)(uint64_t, double)>(fnAddr)(a0, d1);
+        else return false;
+        memcpy(&ret, &dr, sizeof(double));
+    } else if (retType == 'i' || retType == 'v') {
+        if (strcmp(p, "") == 0) ret = reinterpret_cast<uint64_t(*)()>(fnAddr)();
+        else if (strcmp(p, "i") == 0 || strcmp(p, "s") == 0) ret = reinterpret_cast<uint64_t(*)(uint64_t)>(fnAddr)(a0);
+        else if (strcmp(p, "ii") == 0 || strcmp(p, "is") == 0 || strcmp(p, "si") == 0 || strcmp(p, "ss") == 0) ret = reinterpret_cast<uint64_t(*)(uint64_t, uint64_t)>(fnAddr)(a0, a1);
+        else if (strcmp(p, "iii") == 0 || strcmp(p, "iis") == 0 || strcmp(p, "isi") == 0) ret = reinterpret_cast<uint64_t(*)(uint64_t, uint64_t, uint64_t)>(fnAddr)(a0, a1, a2);
+        else if (strcmp(p, "iiii") == 0) ret = reinterpret_cast<uint64_t(*)(uint64_t, uint64_t, uint64_t, uint64_t)>(fnAddr)(a0, a1, a2, a3);
+        else if (strcmp(p, "if") == 0) ret = reinterpret_cast<uint64_t(*)(uint64_t, double)>(fnAddr)(a0, d1);
+        else if (strcmp(p, "iff") == 0) ret = reinterpret_cast<uint64_t(*)(uint64_t, double, double)>(fnAddr)(a0, d1, d2);
+        else if (strcmp(p, "f") == 0) ret = reinterpret_cast<uint64_t(*)(double)>(fnAddr)(d0);
+        else return false;
+        if (retType == 'v') ret = 0;
+    } else return false;
+    if (outRet) *outRet = ret;
+    return true;
+}
+
+static void OnScanPatternCmd(const char*, const char* pay) {
+    if (!pay) return;
+    const char* bar = strchr(pay, '|');
+    std::string sym = bar ? std::string(pay, bar - pay) : std::string(pay);
+    const char* pat = bar ? (bar + 1) : "";
+    uintptr_t addr = NativeResolveAddress(sym.c_str(), pat);
+    char buf[64]{};
+    if (addr > g_base) snprintf(buf, sizeof(buf), "0x%llX", (unsigned long long)(addr - g_base));
+    else snprintf(buf, sizeof(buf), "0x0");
+    NativeSetSharedState(("addr_" + sym).c_str(), buf);
+    NativeSetSharedState("lastAddrScan", (sym + "=" + buf).c_str());
+    NativeEmitLuaEvent("address_resolved", (sym + "|" + buf).c_str());
+}
+
+static void OnInvokeRvaCmd(const char*, const char* pay) {
+    if (!pay) return;
+    std::vector<std::string> parts;
+    const char* cur = pay;
+    while (true) {
+        const char* bar = strchr(cur, '|');
+        if (!bar) { parts.emplace_back(cur); break; }
+        parts.emplace_back(cur, bar - cur);
+        cur = bar + 1;
+    }
+    if (parts.size() < 2) return;
+    uintptr_t rva = (uintptr_t)strtoull(parts[0].c_str(), nullptr, 16);
+    const std::string& sig = parts[1];
+    uint64_t args[4]{};
+    std::string strHolders[4];
+    for (size_t i = 0; i < 4 && (i + 2) < parts.size() && (i + 1) < sig.size(); ++i) {
+        char pt = sig[i + 1];
+        if (pt == 'f') {
+            double dv = strtod(parts[i + 2].c_str(), nullptr);
+            memcpy(&args[i], &dv, sizeof(double));
+        } else if (pt == 's') {
+            strHolders[i] = parts[i + 2];
+            args[i] = reinterpret_cast<uint64_t>(strHolders[i].c_str());
+        } else {
+            args[i] = strtoull(parts[i + 2].c_str(), nullptr, 0);
+        }
+    }
+    uint64_t outRet = 0;
+    char res[128] = "ERR: invalid RVA or sig";
+    if (NativeInvokeRva(rva, sig.c_str(), args, &outRet)) {
+        if (sig[0] == 'f') {
+            double dv = 0.0; memcpy(&dv, &outRet, sizeof(double));
+            snprintf(res, sizeof(res), "%.6g", dv);
+        } else {
+            snprintf(res, sizeof(res), "0x%llX", (unsigned long long)outRet);
+        }
+    }
+    NativeSetSharedState("lastRvaInvoke", res);
+    NativeEmitLuaEvent("rva_invoked", (parts[0] + "|" + res).c_str());
 }
 
 static bool NativeRegisterNativeFunction(const char* funcName, OpenMWNativeCallFn fn) {
@@ -439,8 +542,10 @@ static DWORD WINAPI Loader(LPVOID) {
     for (HANDLE h = FindFirstFileA((sdir + "\\*.dll").c_str(), &fd); h != INVALID_HANDLE_VALUE;) {
         do { DeleteFileA((sdir + "\\" + fd.cFileName).c_str()); } while (FindNextFileA(h, &fd)); FindClose(h); break;
     }
-        OpenMWPluginAPI api{ OPENMW_NATIVE_API_VERSION, g_base, g_sz, &Log, &Scan, &NativeHook, &NativeUnhook, &NativeReadMemory, &NativeWriteMemory, &NativeSetSharedState, &NativeRegisterCmd, &NativeUnregisterCmd, &NativeEmitLuaEvent, &NativeGetPluginConfig, &NativeSetPluginConfig, &NativeGetPluginConfigInt, &NativeSetPluginConfigInt, &NativeIncrementPluginConfigInt, &NativeGetLoadedPluginCount, &NativeGetLoadedPluginName, &NativeResolveAddress, &NativeRegisterNativeFunction };
+        OpenMWPluginAPI api{ OPENMW_NATIVE_API_VERSION, g_base, g_sz, &Log, &Scan, &NativeHook, &NativeUnhook, &NativeReadMemory, &NativeWriteMemory, &NativeSetSharedState, &NativeRegisterCmd, &NativeUnregisterCmd, &NativeEmitLuaEvent, &NativeGetPluginConfig, &NativeSetPluginConfig, &NativeGetPluginConfigInt, &NativeSetPluginConfigInt, &NativeIncrementPluginConfigInt, &NativeGetLoadedPluginCount, &NativeGetLoadedPluginName, &NativeResolveAddress, &NativeRegisterNativeFunction, &NativeInvokeRva };
     NativeRegisterCmd("CALL_NATIVE", &OnCallNativeCmd);
+    NativeRegisterCmd("SCAN_PATTERN", &OnScanPatternCmd);
+    NativeRegisterCmd("INVOKE_RVA", &OnInvokeRvaCmd);
     for (HANDLE h = FindFirstFileA((pdir + "\\*.dll").c_str(), &fd); h != INVALID_HANDLE_VALUE;) {
         do {
             if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;

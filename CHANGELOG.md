@@ -1,3 +1,7 @@
+## v2.12.0
+- **SDK v15 AOB Pattern Database & Multi-Arg x64 RVA Caller (`28` C++ symbols, `60` Lua methods):** Added `pattern_<symbolName>=<IDA AOB>` auto-resolution and caching in `OpenMW_AddressDB.ini`, `InvokeRva` in `OpenMWPluginAPI`, and `I.OpenMWNative.scanPattern(...)` / `I.OpenMWNative.invokeRva(...)` in `OpenMW_NativeBridge`.
+- Fixed a newline escaping edge case in `I.OpenMWNative.callNative(...)` across `player.lua` and `global.lua`.
+
 ## v2.11.0
 - Added `examples/new_plugin.ps1` one-command C++20 SDK v14 plugin scaffolder (`-Name`, `-OutDir`, `-Compile`, `-InstallDir`) with built-in `RegisterCommandListener`, `RegisterNativeFunction`, `EmitLuaEvent`, and `GetPluginConfigInt` boilerplate.
 - Synced `OpenMW_Overlay.cpp` HUD title version bumping in `build.ps1` and verified `F7`?`F10` persistent `overlay_config.ini` auto-saving.

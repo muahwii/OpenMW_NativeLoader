@@ -27,14 +27,14 @@ if (Test-Path "examples\CustomPluginTemplate.cpp") {
 }
 Get-ChildItem dist -Recurse -Include *.dll,*.exe | ForEach-Object { $h=(Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(); "$h  $($_.Name) ($($_.Length) B)" } | Tee-Object -FilePath dist\SHA256SUMS.txt
 if ($Test) {
-    $abiSrc = "#include <cstddef>`n#include `"openmw_native_api.h`"`nstatic_assert(OPENMW_NATIVE_API_VERSION == 14, `"Expected SDK v14`");`nstatic_assert(offsetof(OpenMWPluginAPI, GetLoadedPluginName) > offsetof(OpenMWPluginAPI, GetPluginConfigInt), `"ABI layout`");`nint main() { OpenMWPluginAPI api{}; api.apiVersion = OPENMW_NATIVE_API_VERSION; return (api.apiVersion == 14) ? 0 : 1; }"
+    $abiSrc = "#include <cstddef>`n#include `"openmw_native_api.h`"`nstatic_assert(OPENMW_NATIVE_API_VERSION == 15, `"Expected SDK v15`");`nstatic_assert(offsetof(OpenMWPluginAPI, InvokeRva) > offsetof(OpenMWPluginAPI, RegisterNativeFunction), `"ABI layout`");`nint main() { OpenMWPluginAPI api{}; api.apiVersion = OPENMW_NATIVE_API_VERSION; return (api.apiVersion == 15) ? 0 : 1; }"
     Set-Content "dist\_abi_test.cpp" $abiSrc -Encoding UTF8
     & x86_64-w64-mingw32-g++ -O2 -std=c++20 -Wall -Wextra -Werror -Isrc -static-libgcc -static-libstdc++ dist\_abi_test.cpp -o dist\_abi_test.exe; if ($LASTEXITCODE -ne 0) { exit 1 }
     & .\dist\_abi_test.exe; if ($LASTEXITCODE -ne 0) { exit 1 }
     Remove-Item dist\_abi_test.cpp, dist\_abi_test.exe -Force
     & .\examples\new_plugin.ps1 -Name _SmokePlugin -OutDir dist -Compile; if ($LASTEXITCODE -ne 0) { exit 1 }
     Remove-Item dist\_SmokePlugin.cpp, dist\_SmokePlugin.dll -Force
-    Write-Host "Passed SDK v14 C++20 ABI & plugin scaffolder verification!"
+    Write-Host "Passed SDK v15 C++20 ABI & plugin scaffolder verification!"
 }
 if ($Package) {
     $ver = if ((Get-Content README.md -Raw) -match 'v(\d+\.\d+\.\d+)') { $Matches[1] } else { "" }
@@ -42,7 +42,7 @@ if ($Package) {
     $chgDoc = Get-Content CHANGELOG.md -Raw
     if ($ver -and ($chgDoc -notmatch "(?m)^## v$([regex]::Escape($ver))\b")) { Write-Error "CHANGELOG.md is missing an entry for v$ver"; exit 1 }
     if ($ver -and ($apiDoc -notmatch "\bv$([regex]::Escape($ver))\b")) { Write-Error "API_REFERENCE.md version does not match v$ver"; exit 1 }
-    $cppSyms = [regex]::Matches((Get-Content src\openmw_native_api.h -Raw), '(?:\(\*|\b)([A-Za-z_]\w*)\s*(?:\)|;)') | ForEach-Object { $_.Groups[1].Value } | Where-Object { $_ -notin @('uint32_t','uintptr_t','size_t','void','bool','const','char','fmt','pattern','targetAddr','detourFn','outTrampoline','stealBytes','trampoline','OpenMWPluginAPI','OpenMWPluginInitFn','OpenMWPluginShutdownFn','api','pluginName','key','defaultVal','outBuf','bufSize','value','delta','index','idaPattern','fn') } | Select-Object -Unique
+    $cppSyms = [regex]::Matches((Get-Content src\openmw_native_api.h -Raw), '(?:\(\*|\b)([A-Za-z_]\w*)\s*(?:\)|;)') | ForEach-Object { $_.Groups[1].Value } | Where-Object { $_ -notin @('uint32_t','uintptr_t','size_t','void','bool','const','char','fmt','pattern','targetAddr','detourFn','outTrampoline','stealBytes','trampoline','OpenMWPluginAPI','OpenMWPluginInitFn','OpenMWPluginShutdownFn','api','pluginName','key','defaultVal','outBuf','bufSize','value','delta','index','idaPattern','fn','rva','sig','args','outRet','uint64_t') } | Select-Object -Unique
     $luaBlock = if ((Get-Content lua_mod\OpenMW_NativeBridge\scripts\OpenMW_NativeBridge\player.lua -Raw) -match '(?s)local api = \{(.*?)\n\}') { $Matches[1] } else { "" }
     $luaSyms = [regex]::Matches($luaBlock, '(?m)^\s{4}([A-Za-z_]\w*)\s*=') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique
     $missing = @($cppSyms + $luaSyms | Where-Object { $apiDoc -notmatch "\b$([regex]::Escape($_))\b" })
