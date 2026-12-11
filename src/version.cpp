@@ -42,7 +42,18 @@ static uint64_t Mtime(const std::string& p) {
     return GetFileAttributesExA(p.c_str(), GetFileExInfoStandard, &d) ? (((uint64_t)d.ftLastWriteTime.dwHighDateTime << 32) | d.ftLastWriteTime.dwLowDateTime) : 0;
 }
 static std::mutex g_logMtx;
+static CRITICAL_SECTION g_logCs;
+static LONG g_logCsInit = 0;
+struct ScopedLogLock {
+    ScopedLogLock() {
+        if (InterlockedCompareExchange(&g_logCsInit, 1, 0) == 0) { InitializeCriticalSection(&g_logCs); InterlockedExchange(&g_logCsInit, 2); }
+        else { while (InterlockedCompareExchange(&g_logCsInit, 2, 2) != 2) SwitchToThread(); }
+        EnterCriticalSection(&g_logCs);
+    }
+    ~ScopedLogLock() { LeaveCriticalSection(&g_logCs); }
+};
 static void Log(const char* fmt, ...) {
+    ScopedLogLock lock;
     std::lock_guard<std::mutex> lk(g_logMtx);
     if (!g_log) return;
     SYSTEMTIME st; GetLocalTime(&st);
@@ -1016,7 +1027,8 @@ struct AsyncJob { std::string taskId, fnName, arg; };
 static std::mutex g_asyncMtx;
 static std::condition_variable g_asyncCv;
 static std::queue<AsyncJob> g_asyncQueue;
-static std::thread g_asyncWorker;
+static HANDLE g_hAsyncThread = nullptr;
+static DWORD WINAPI AsyncWorkerThreadProc(LPVOID) { AsyncWorkerLoop(); return 0; }
 
 static void AsyncWorkerLoop() {
     while (true) {
@@ -1139,7 +1151,6 @@ static DWORD WINAPI Loader(LPVOID) {
     }
         OpenMWPluginAPI api{ OPENMW_NATIVE_API_VERSION, g_base, g_sz, &Log, &Scan, &NativeHook, &NativeUnhook, &NativeReadMemory, &NativeWriteMemory, &NativeSetSharedState, &NativeRegisterCmd, &NativeUnregisterCmd, &NativeEmitLuaEvent, &NativeGetPluginConfig, &NativeSetPluginConfig, &NativeGetPluginConfigInt, &NativeSetPluginConfigInt, &NativeIncrementPluginConfigInt, &NativeGetLoadedPluginCount, &NativeGetLoadedPluginName, &NativeResolveAddress, &NativeRegisterNativeFunction, &NativeRegisterAllowedRva, &NativeInvokeRva, &NativeSubmitAsyncTask, &NativeInvokeNativeFunction, &NativeHookVTable, &NativeWriteCoSaveRecord, &NativeReadCoSaveRecord, &NativeRegisterMessageListener, &NativeSendPluginMessage, &NativeRegisterGameEventListener, &NativeDispatchGameEvent, &NativeExposeSharedInterface, &NativeQuerySharedInterface, &NativeIsPluginLoaded, &NativeRegisterConsoleCommand, &NativeExecuteConsoleCommand, &NativeGetPlayerSnapshot, &NativeModActorVital, &NativeGiveItem, &NativeCastSpell, &NativeSetGameWeather, &NativeSetTimeScale, &NativeQueueMainThreadTask };
     if (!g_hPlugCmdMap) { g_hPlugCmdMap = CreateFileMappingA(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, 4096, "Local\\OpenMW_PluginCmd"); if (g_hPlugCmdMap) g_pPlugCmdMap = (char*)MapViewOfFile(g_hPlugCmdMap, FILE_MAP_ALL_ACCESS, 0, 0, 4096); }
-    if (!g_hPlugCmdMap) { g_hPlugCmdMap = CreateFileMappingA(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, 4096, "Local\\OpenMW_PluginCmd"); if (g_hPlugCmdMap) g_pPlugCmdMap = (char*)MapViewOfFile(g_hPlugCmdMap, FILE_MAP_ALL_ACCESS, 0, 0, 4096); }
     NativeRegisterCmd("CALL_NATIVE", &OnCallNativeCmd);
     NativeRegisterCmd("SCAN_PATTERN", &OnScanPatternCmd);
     NativeRegisterCmd("INVOKE_RVA", &OnInvokeRvaCmd);
@@ -1159,7 +1170,7 @@ static DWORD WINAPI Loader(LPVOID) {
     });
     NativeRegisterConsoleCommand("csse_ver", "Print CSSE SDK version and plugin count", &BuiltinCmd_CsseVer);
     NativeRegisterConsoleCommand("csse_help", "List registered CSSE console commands", &BuiltinCmd_CsseHelp);
-    g_asyncWorker = std::thread(&AsyncWorkerLoop);
+    g_hAsyncThread = CreateThread(nullptr, 0, &AsyncWorkerThreadProc, nullptr, 0, nullptr);
     for (HANDLE h = FindFirstFileA((pdir + "\\*.dll").c_str(), &fd); h != INVALID_HANDLE_VALUE;) {
         do {
             if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
@@ -1185,7 +1196,7 @@ static DWORD WINAPI Loader(LPVOID) {
         }
     }
     g_asyncCv.notify_all();
-    if (g_asyncWorker.joinable()) g_asyncWorker.join();
+    if (g_hAsyncThread) { WaitForSingleObject(g_hAsyncThread, 500); CloseHandle(g_hAsyncThread); g_hAsyncThread = nullptr; }
     return 0;
 }
 BOOL WINAPI DllMain(HINSTANCE hi, DWORD r, LPVOID) {
