@@ -46,7 +46,7 @@ static void Log(const char* fmt, ...) {
     SYSTEMTIME st; GetLocalTime(&st);
     fprintf(g_log, "[%02d:%02d:%02d.%03d] ", st.wHour, st.wMinute, st.wSecond, st.wMilliseconds);
     va_list a; va_start(a, fmt); vfprintf(g_log, fmt, a); va_end(a);
-    fprintf(g_log, "\n"); fflush(g_log);
+    fprintf(g_log, "\n"); fflush(g_log); fflush(g_log);
 }
 static uintptr_t Scan(const char* pat) {
     if (!g_base || !g_sz || !pat) return 0;
