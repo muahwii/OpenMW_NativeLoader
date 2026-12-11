@@ -849,6 +849,99 @@ static void BuiltinCmd_CsseHelp(const char*, char* outReply, size_t replySize) {
     snprintf(outReply, replySize, "%s", list.c_str());
 }
 
+static CSSEPlayerSnapshot g_playerSnap{ 100.0, 100.0, 100.0, 100.0, 100.0, 100.0, 12.0, true, "Seyda Neen", "" };
+struct MainThreadTask { CSSEMainThreadTaskFn fn; void* userData; };
+static std::queue<MainThreadTask> g_mainTasks;
+
+static bool NativeGetPlayerSnapshot(CSSEPlayerSnapshot* outSnap) {
+    if (!outSnap) return false;
+    std::lock_guard<std::mutex> lk(g_csseMtx);
+    *outSnap = g_playerSnap;
+    return true;
+}
+
+static bool NativeModActorVital(const char* actorId, const char* vitalName, double delta) {
+    if (!vitalName || !*vitalName) return false;
+    char buf[256]{};
+    snprintf(buf, sizeof(buf), "%s|%s|%.3f", (actorId && *actorId) ? actorId : "player", vitalName, delta);
+    NativeEmitLuaEvent("csse_mod_vital", buf);
+    return true;
+}
+
+static bool NativeGiveItem(const char* actorId, const char* recordId, int count) {
+    if (!recordId || !*recordId || count == 0) return false;
+    char buf[256]{};
+    snprintf(buf, sizeof(buf), "%s|%s|%d", (actorId && *actorId) ? actorId : "player", recordId, count);
+    NativeEmitLuaEvent("csse_give_item", buf);
+    return true;
+}
+
+static bool NativeCastSpell(const char* casterId, const char* spellId, const char* targetId) {
+    if (!spellId || !*spellId) return false;
+    char buf[256]{};
+    snprintf(buf, sizeof(buf), "%s|%s|%s", (casterId && *casterId) ? casterId : "player", spellId, (targetId && *targetId) ? targetId : "target");
+    NativeEmitLuaEvent("csse_cast_spell", buf);
+    return true;
+}
+
+static bool NativeSetGameWeather(const char* weatherId) {
+    if (!weatherId || !*weatherId) return false;
+    NativeEmitLuaEvent("csse_set_weather", weatherId);
+    return true;
+}
+
+static bool NativeSetTimeScale(double scale) {
+    if (scale < 0.0 || scale > 1000.0) return false;
+    char buf[64]{};
+    snprintf(buf, sizeof(buf), "%.3f", scale);
+    NativeEmitLuaEvent("csse_set_timescale", buf);
+    return true;
+}
+
+static bool NativeQueueMainThreadTask(CSSEMainThreadTaskFn taskFn, void* userData) {
+    if (!taskFn) return false;
+    std::lock_guard<std::mutex> lk(g_csseMtx);
+    if (g_mainTasks.size() >= 256) return false;
+    g_mainTasks.push(MainThreadTask{ taskFn, userData });
+    return true;
+}
+
+static void OnPlayerSnapCmd(const char*, const char* pay) {
+    if (!pay || !*pay) return;
+    std::vector<std::string> p;
+    const char* cur = pay;
+    while (true) {
+        const char* bar = strchr(cur, '|');
+        if (!bar) { p.emplace_back(cur); break; }
+        p.emplace_back(cur, bar - cur);
+        cur = bar + 1;
+    }
+    if (p.size() < 8) return;
+    std::lock_guard<std::mutex> lk(g_csseMtx);
+    g_playerSnap.health = std::atof(p[0].c_str());
+    g_playerSnap.maxHealth = std::atof(p[1].c_str());
+    g_playerSnap.magicka = std::atof(p[2].c_str());
+    g_playerSnap.maxMagicka = std::atof(p[3].c_str());
+    g_playerSnap.fatigue = std::atof(p[4].c_str());
+    g_playerSnap.maxFatigue = std::atof(p[5].c_str());
+    g_playerSnap.gameHour = std::atof(p[6].c_str());
+    g_playerSnap.isExterior = (p[7] == "1");
+    if (p.size() > 8) snprintf(g_playerSnap.cellName, sizeof(g_playerSnap.cellName), "%s", p[8].c_str());
+    if (p.size() > 9) snprintf(g_playerSnap.equippedWeapon, sizeof(g_playerSnap.equippedWeapon), "%s", p[9].c_str());
+}
+
+static void OnDrainTasksCmd(const char*, const char*) {
+    std::vector<MainThreadTask> batch;
+    {
+        std::lock_guard<std::mutex> lk(g_csseMtx);
+        while (!g_mainTasks.empty()) {
+            batch.push_back(g_mainTasks.front());
+            g_mainTasks.pop();
+        }
+    }
+    for (const auto& t : batch) { if (t.fn) t.fn(t.userData); }
+}
+
 struct AsyncJob { std::string taskId, fnName, arg; };
 static std::mutex g_asyncMtx;
 static std::condition_variable g_asyncCv;
@@ -951,12 +1044,14 @@ static DWORD WINAPI Loader(LPVOID) {
     for (HANDLE h = FindFirstFileA((sdir + "\\*.dll").c_str(), &fd); h != INVALID_HANDLE_VALUE;) {
         do { DeleteFileA((sdir + "\\" + fd.cFileName).c_str()); } while (FindNextFileA(h, &fd)); FindClose(h); break;
     }
-        OpenMWPluginAPI api{ OPENMW_NATIVE_API_VERSION, g_base, g_sz, &Log, &Scan, &NativeHook, &NativeUnhook, &NativeReadMemory, &NativeWriteMemory, &NativeSetSharedState, &NativeRegisterCmd, &NativeUnregisterCmd, &NativeEmitLuaEvent, &NativeGetPluginConfig, &NativeSetPluginConfig, &NativeGetPluginConfigInt, &NativeSetPluginConfigInt, &NativeIncrementPluginConfigInt, &NativeGetLoadedPluginCount, &NativeGetLoadedPluginName, &NativeResolveAddress, &NativeRegisterNativeFunction, &NativeRegisterAllowedRva, &NativeInvokeRva, &NativeSubmitAsyncTask, &NativeInvokeNativeFunction, &NativeHookVTable, &NativeWriteCoSaveRecord, &NativeReadCoSaveRecord, &NativeRegisterMessageListener, &NativeSendPluginMessage, &NativeRegisterGameEventListener, &NativeDispatchGameEvent, &NativeExposeSharedInterface, &NativeQuerySharedInterface, &NativeIsPluginLoaded, &NativeRegisterConsoleCommand, &NativeExecuteConsoleCommand };
+        OpenMWPluginAPI api{ OPENMW_NATIVE_API_VERSION, g_base, g_sz, &Log, &Scan, &NativeHook, &NativeUnhook, &NativeReadMemory, &NativeWriteMemory, &NativeSetSharedState, &NativeRegisterCmd, &NativeUnregisterCmd, &NativeEmitLuaEvent, &NativeGetPluginConfig, &NativeSetPluginConfig, &NativeGetPluginConfigInt, &NativeSetPluginConfigInt, &NativeIncrementPluginConfigInt, &NativeGetLoadedPluginCount, &NativeGetLoadedPluginName, &NativeResolveAddress, &NativeRegisterNativeFunction, &NativeRegisterAllowedRva, &NativeInvokeRva, &NativeSubmitAsyncTask, &NativeInvokeNativeFunction, &NativeHookVTable, &NativeWriteCoSaveRecord, &NativeReadCoSaveRecord, &NativeRegisterMessageListener, &NativeSendPluginMessage, &NativeRegisterGameEventListener, &NativeDispatchGameEvent, &NativeExposeSharedInterface, &NativeQuerySharedInterface, &NativeIsPluginLoaded, &NativeRegisterConsoleCommand, &NativeExecuteConsoleCommand, &NativeGetPlayerSnapshot, &NativeModActorVital, &NativeGiveItem, &NativeCastSpell, &NativeSetGameWeather, &NativeSetTimeScale, &NativeQueueMainThreadTask };
     NativeRegisterCmd("CALL_NATIVE", &OnCallNativeCmd);
     NativeRegisterCmd("SCAN_PATTERN", &OnScanPatternCmd);
     NativeRegisterCmd("INVOKE_RVA", &OnInvokeRvaCmd);
     NativeRegisterCmd("SUBMIT_ASYNC", &OnSubmitAsyncCmd);
     NativeRegisterCmd("GAME_EVENT", &OnGameEventCmd);
+    NativeRegisterCmd("PLAYER_SNAP", &OnPlayerSnapCmd);
+    NativeRegisterCmd("DRAIN_TASKS", &OnDrainTasksCmd);
     NativeRegisterConsoleCommand("csse_ver", "Print CSSE SDK version and plugin count", &BuiltinCmd_CsseVer);
     NativeRegisterConsoleCommand("csse_help", "List registered CSSE console commands", &BuiltinCmd_CsseHelp);
     g_asyncWorker = std::thread(&AsyncWorkerLoop);

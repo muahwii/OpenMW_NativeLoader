@@ -34,15 +34,15 @@ if ($Test) {
 #include <cstring>
 #include <windows.h>
 #include "openmw_native_api.h"
-static_assert(OPENMW_NATIVE_API_VERSION == 19, "Expected SDK v19");
-static_assert(offsetof(OpenMWPluginAPI, ExecuteConsoleCommand) > offsetof(OpenMWPluginAPI, IsPluginLoaded), "ABI layout");
+static_assert(OPENMW_NATIVE_API_VERSION == 20, "Expected SDK v20");
+static_assert(offsetof(OpenMWPluginAPI, QueueMainThreadTask) > offsetof(OpenMWPluginAPI, ExecuteConsoleCommand), "ABI layout");
 struct DummyV { virtual ~DummyV() = default; virtual int Calc(int x) { return x + 10; } };
 using CalcFn = int(*)(DummyV*, int);
 static CalcFn g_origCalc = nullptr;
 static int DetourCalc(DummyV* s, int x) { return (g_origCalc ? g_origCalc(s, x) : 0) * 2; }
 int main() {
     OpenMWPluginAPI api{}; api.apiVersion = OPENMW_NATIVE_API_VERSION;
-    if (api.apiVersion != 19) return 1;
+    if (api.apiVersion != 20) return 1;
     DummyV obj; DummyV* volatile p = &obj;
     if (p->Calc(5) != 15) return 2;
     void** vt = *reinterpret_cast<void***>(&obj);
@@ -63,7 +63,7 @@ int main() {
     Remove-Item dist\_abi_test.cpp, dist\_abi_test.exe -Force
     & .\examples\new_plugin.ps1 -Name _SmokePlugin -OutDir dist -Compile; if ($LASTEXITCODE -ne 0) { exit 1 }
     Remove-Item dist\_SmokePlugin.cpp, dist\_SmokePlugin.dll -Force
-    Write-Host "Passed SDK v19 C++20 ABI & plugin scaffolder verification!"
+    Write-Host "Passed SDK v20 C++20 ABI & plugin scaffolder verification!"
 }
 if ($Package) {
     $ver = if ((Get-Content README.md -Raw) -match 'v(\d+\.\d+\.\d+)') { $Matches[1] } else { "" }
@@ -71,7 +71,7 @@ if ($Package) {
     $chgDoc = Get-Content CHANGELOG.md -Raw
     if ($ver -and ($chgDoc -notmatch "(?m)^## v$([regex]::Escape($ver))\b")) { Write-Error "CHANGELOG.md is missing an entry for v$ver"; exit 1 }
     if ($ver -and ($apiDoc -notmatch "\bv$([regex]::Escape($ver))\b")) { Write-Error "API_REFERENCE.md version does not match v$ver"; exit 1 }
-    $cppSyms = [regex]::Matches((Get-Content src\openmw_native_api.h -Raw), '(?:\(\*|\b)([A-Za-z_]\w*)\s*(?:\)|;)') | ForEach-Object { $_.Groups[1].Value } | Where-Object { $_ -notin @('uint32_t','uintptr_t','size_t','void','bool','const','char','fmt','pattern','targetAddr','detourFn','outTrampoline','stealBytes','trampoline','OpenMWPluginAPI','OpenMWPluginInitFn','OpenMWPluginShutdownFn','api','pluginName','key','defaultVal','outBuf','bufSize','value','delta','index','idaPattern','fn','rva','sig','args','outRet','uint64_t','taskId','funcName','arg','CSSEMessageType','CSSE_MSG_POST_LOAD','CSSE_MSG_SAVE_GAME','CSSE_MSG_LOAD_GAME','CSSE_MSG_DATA_LOADED','CSSE_MSG_USER','CSSEMessage','sender','type','data','dataLen','CSSEGameEvent','eventName','sourceId','targetId','extra','value','CSSEMessageCallback','CSSEGameEventCallback','pluginName','callback','targetPlugin','interfaceName','ifacePtr','CSSEPluginInfo','infoVersion','name','author','version','minSdkVersion','requiredPlugins','CSSEConsoleCmdCallback','OpenMWPluginQueryFn','outInfo','cmdName','helpText','cmdLine','outReply','replySize','ev','msg') } | Select-Object -Unique
+    $cppSyms = [regex]::Matches((Get-Content src\openmw_native_api.h -Raw), '(?:\(\*|\b)([A-Za-z_]\w*)\s*(?:\)|;)') | ForEach-Object { $_.Groups[1].Value } | Where-Object { $_ -notin @('uint32_t','uintptr_t','size_t','void','bool','const','char','fmt','pattern','targetAddr','detourFn','outTrampoline','stealBytes','trampoline','OpenMWPluginAPI','OpenMWPluginInitFn','OpenMWPluginShutdownFn','api','pluginName','key','defaultVal','outBuf','bufSize','value','delta','index','idaPattern','fn','rva','sig','args','outRet','uint64_t','taskId','funcName','arg','CSSEMessageType','CSSE_MSG_POST_LOAD','CSSE_MSG_SAVE_GAME','CSSE_MSG_LOAD_GAME','CSSE_MSG_DATA_LOADED','CSSE_MSG_USER','CSSEMessage','sender','type','data','dataLen','CSSEGameEvent','eventName','sourceId','targetId','extra','value','CSSEMessageCallback','CSSEGameEventCallback','pluginName','callback','targetPlugin','interfaceName','ifacePtr','CSSEPluginInfo','infoVersion','name','author','version','minSdkVersion','requiredPlugins','CSSEConsoleCmdCallback','OpenMWPluginQueryFn','outInfo','cmdName','helpText','cmdLine','outReply','replySize','ev','msg','CSSEPlayerSnapshot','health','maxHealth','magicka','maxMagicka','fatigue','maxFatigue','gameHour','isExterior','cellName','equippedWeapon','CSSEMainThreadTaskFn','outSnap','actorId','vitalName','delta','recordId','count','casterId','spellId','targetId','weatherId','scale','taskFn','userData') } | Select-Object -Unique
     $luaBlock = if ((Get-Content lua_mod\OpenMW_NativeBridge\scripts\OpenMW_NativeBridge\player.lua -Raw) -match '(?s)local api = \{(.*?)\n\}') { $Matches[1] } else { "" }
     $luaSyms = [regex]::Matches($luaBlock, '(?m)^\s{4}([A-Za-z_]\w*)\s*=') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique
     $missing = @($cppSyms + $luaSyms | Where-Object { $apiDoc -notmatch "\b$([regex]::Escape($_))\b" })

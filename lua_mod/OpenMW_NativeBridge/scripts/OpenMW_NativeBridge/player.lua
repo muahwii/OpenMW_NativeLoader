@@ -307,6 +307,19 @@ return { interfaceName="OpenMWNative", interface=api,
     engineHandlers={
     onInit=function()
         cmd("SYNC")
+        api.onEvent("csse_mod_vital", function(pay)
+            local who, vit, d = tostring(pay or ""):match("^([^|]*)|([^|]+)|([%-%d%.]+)$")
+            local dv = tonumber(d) or 0
+            if (who == "" or who == "player") and dv ~= 0 then
+                local stDyn = types.Actor.stats.dynamic
+                local stat = (vit == "magicka" and stDyn.magicka(self)) or (vit == "fatigue" and stDyn.fatigue(self)) or stDyn.health(self)
+                if stat then stat.current = math.max(0, math.min(stat.base, stat.current + dv)) end
+            end
+        end)
+        api.onEvent("csse_cast_spell", function(pay)
+            local _, sp = tostring(pay or ""):match("^([^|]*)|([^|]+)")
+            if sp and sp ~= "" and types.Actor.spells then pcall(function() types.Actor.spells(self):add(sp) end) end
+        end)
         api.onEvent("custom_pong", function(pay)
             local cnt = api.incrementPluginConfigInt("OpenMW_NativeBridge", "linkedHandshakes", 1, 0)
             api.setOverlayBanner("Plugins Linked (#" .. tostring(cnt) .. "): " .. tostring(pay or "ok"), 2500)

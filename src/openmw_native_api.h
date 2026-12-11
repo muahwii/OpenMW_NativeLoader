@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <cstddef>
 
-#define OPENMW_NATIVE_API_VERSION 19
+#define OPENMW_NATIVE_API_VERSION 20
 
 enum CSSEMessageType : uint32_t {
     CSSE_MSG_POST_LOAD   = 1,
@@ -37,10 +37,24 @@ struct CSSEPluginInfo {
     const char* requiredPlugins;
 };
 
+struct CSSEPlayerSnapshot {
+    double health;
+    double maxHealth;
+    double magicka;
+    double maxMagicka;
+    double fatigue;
+    double maxFatigue;
+    double gameHour;
+    bool isExterior;
+    char cellName[128];
+    char equippedWeapon[128];
+};
+
 typedef void (*OpenMWPluginCmdFn)(const char* channel, const char* payload);
 typedef void (*CSSEMessageCallback)(const CSSEMessage* msg);
 typedef void (*CSSEGameEventCallback)(const CSSEGameEvent* ev);
 typedef void (*CSSEConsoleCmdCallback)(const char* args, char* outReply, size_t replySize);
+typedef void (*CSSEMainThreadTaskFn)(void* userData);
 
 struct OpenMWPluginAPI {
     uint32_t apiVersion;
@@ -81,6 +95,13 @@ struct OpenMWPluginAPI {
     bool (*IsPluginLoaded)(const char* pluginName);
     bool (*RegisterConsoleCommand)(const char* cmdName, const char* helpText, CSSEConsoleCmdCallback callback);
     bool (*ExecuteConsoleCommand)(const char* cmdLine, char* outReply, size_t replySize);
+    bool (*GetPlayerSnapshot)(CSSEPlayerSnapshot* outSnap);
+    bool (*ModActorVital)(const char* actorId, const char* vitalName, double delta);
+    bool (*GiveItem)(const char* actorId, const char* recordId, int count);
+    bool (*CastSpell)(const char* casterId, const char* spellId, const char* targetId);
+    bool (*SetGameWeather)(const char* weatherId);
+    bool (*SetTimeScale)(double scale);
+    bool (*QueueMainThreadTask)(CSSEMainThreadTaskFn taskFn, void* userData);
 };
 
 typedef bool (*OpenMWPluginQueryFn)(const OpenMWPluginAPI* api, CSSEPluginInfo* outInfo);

@@ -1,10 +1,10 @@
-# OpenMW_NativeLoader — CSSE (v2.21.0 / CSSE SDK v19)
+# OpenMW_NativeLoader — CSSE (v2.22.0 / CSSE SDK v20)
 
 **SKSE/OBSE-style native C++20 Script Extender (`version.dll` proxy), two-way OpenMW-Lua C-VM bridge (`csse.*`), and transparent performance/gameplay HUD for OpenMW 0.49, 0.50, and 0.51+ on Windows x64.**
 
 No recompiling `openmw.exe` required—drop in `version.dll`, enable `OpenMW_NativeBridge`, and build or run native C++20 plugins with inter-plugin messaging, a 12-event game bus, atomic `.chitcosave` binary persistence, Win32 `WndProc` key interception, and direct LuaJIT 5.1 C-VM bindings.
 
-## CSSE Native Extension Architecture (`CSSE SDK v19`)
+## CSSE Native Extension Architecture (`CSSE SDK v20`)
 - **Inter-Plugin Messaging & Lifecycle Broadcasts (`SendPluginMessage`, `RegisterMessageListener`):** Typed unicast or `"*"` broadcast routing (`CSSE_MSG_POST_LOAD`, `CSSE_MSG_SAVE_GAME`, `CSSE_MSG_LOAD_GAME`, `CSSE_MSG_DATA_LOADED`, `CSSE_MSG_USER`).
 - **12-Event Native Game Event Bus (`RegisterGameEventListener`, `DispatchGameEvent`):** Subscribe directly in C++20 to OpenMW gameplay events (`OnActorDeath`, `OnActorHit`, `OnWeaponSwing`, `OnSpellCast`, `OnItemEquipped`, `OnItemAdded`, `OnCellChanged`, `OnCombatStarted`, `OnCombatEnded`, `OnPlayerLevelUp`, `OnGameLoaded`, `OnGameSaved`).
 - **Shared Native C++ Interfaces & Dependency Negotiation (`OpenMWPlugin_Query`, `ExposeSharedInterface`, `QuerySharedInterface`):** Plugins declare `CSSEPluginInfo` (`name`, `author`, `version`, `minSdkVersion`, `requiredPlugins`) and publish versioned C++ vtable/struct interfaces across mods.

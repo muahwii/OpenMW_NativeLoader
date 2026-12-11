@@ -139,4 +139,35 @@ private:
     const char* m_name;
 };
 
+struct Actor {
+static bool GetPlayer(CSSEPlayerSnapshot& outSnap) {
+const auto* api = Runtime::Api();
+return (api && api->GetPlayerSnapshot) ? api->GetPlayerSnapshot(&outSnap) : false;
+}
+static bool ModVital(const char* actorId, const char* vital, double delta) {
+const auto* api = Runtime::Api();
+return (api && api->ModActorVital) ? api->ModActorVital(actorId, vital, delta) : false;
+}
+static bool GiveItem(const char* actorId, const char* recordId, int count = 1) {
+const auto* api = Runtime::Api();
+return (api && api->GiveItem) ? api->GiveItem(actorId, recordId, count) : false;
+}
+static bool CastSpell(const char* casterId, const char* spellId, const char* targetId = "target") {
+const auto* api = Runtime::Api();
+return (api && api->CastSpell) ? api->CastSpell(casterId, spellId, targetId) : false;
+}
+};struct World {
+static bool SetWeather(const char* weatherId) {
+const auto* api = Runtime::Api();
+return (api && api->SetGameWeather) ? api->SetGameWeather(weatherId) : false;
+}
+static bool SetTimeScale(double scale) {
+const auto* api = Runtime::Api();
+return (api && api->SetTimeScale) ? api->SetTimeScale(scale) : false;
+}
+static bool QueueTask(CSSEMainThreadTaskFn fn, void* userData = nullptr) {
+const auto* api = Runtime::Api();
+return (api && api->QueueMainThreadTask) ? api->QueueMainThreadTask(fn, userData) : false;
+}
+};
 } // namespace csse
