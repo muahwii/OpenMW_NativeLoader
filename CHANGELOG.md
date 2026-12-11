@@ -1,3 +1,6 @@
+## v2.15.0
+- **SDK v16 C++20 Background Worker Thread Pool (`SubmitAsyncTask` / `I.OpenMWNative.submitAsyncTask`):** Added a dedicated `std::thread` + `std::condition_variable` worker queue in `version.dll` so native C++ tasks execute asynchronously off the command-bus thread, publish results to `async_<taskId>`, and emit `async_task_done` reactive events back to Lua (`61` Lua methods).
+
 ## v2.14.0
 - **Non-Blocking XInput Controller Rumble (`RUMBLE|<left>|<right>|<ms>`):** Added `XInputSetState` motor control and automatic `GetTickCount64()` timed motor shutoff in `OpenMW_LuaBridge.cpp`'s worker loop (with clean zero-motor reset on shutdown) so `I.OpenMWNative.rumble(...)` and `Precision & Momentum` haptics drive XInput controllers without blocking the bridge thread.
 

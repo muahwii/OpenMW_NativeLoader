@@ -11,6 +11,9 @@
 #include <map>
 #include <mutex>
 #include <set>
+#include <queue>
+#include <thread>
+#include <condition_variable>
 #include "openmw_native_api.h"
 
 static HMODULE g_rv = nullptr;
@@ -531,6 +534,61 @@ static bool NativeRegisterNativeFunction(const char* funcName, OpenMWNativeCallF
     return true;
 }
 
+struct AsyncJob { std::string taskId, fnName, arg; };
+static std::mutex g_asyncMtx;
+static std::condition_variable g_asyncCv;
+static std::queue<AsyncJob> g_asyncQueue;
+static std::thread g_asyncWorker;
+
+static void AsyncWorkerLoop() {
+    while (true) {
+        AsyncJob job;
+        {
+            std::unique_lock<std::mutex> lk(g_asyncMtx);
+            g_asyncCv.wait(lk, [] { return !g_alive.load() || !g_asyncQueue.empty(); });
+            if (!g_alive.load() && g_asyncQueue.empty()) break;
+            job = std::move(g_asyncQueue.front());
+            g_asyncQueue.pop();
+        }
+        OpenMWNativeCallFn fn = nullptr;
+        {
+            std::lock_guard<std::mutex> lk(g_fnMtx);
+            auto it = g_nativeFuncs.find(job.fnName);
+            if (it != g_nativeFuncs.end()) fn = it->second;
+        }
+        char res[512] = "ERR: unknown native function";
+        if (fn) { res[0] = 0; fn(job.arg.c_str(), res, sizeof(res)); }
+        NativeSetSharedState(("async_" + job.taskId).c_str(), res);
+        NativeSetSharedState("lastAsyncResult", (job.taskId + "=" + res).c_str());
+        NativeEmitLuaEvent("async_task_done", (job.taskId + "|" + res).c_str());
+    }
+}
+
+static bool NativeSubmitAsyncTask(const char* taskId, const char* funcName, const char* arg) {
+    if (!taskId || !*taskId || !funcName || !*funcName) return false;
+    {
+        std::lock_guard<std::mutex> lk(g_asyncMtx);
+        if (g_asyncQueue.size() >= 64) return false;
+        g_asyncQueue.push(AsyncJob{ taskId, funcName, arg ? arg : "" });
+    }
+    g_asyncCv.notify_one();
+    return true;
+}
+
+static void OnSubmitAsyncCmd(const char*, const char* pay) {
+    if (!pay) return;
+    const char* b1 = strchr(pay, '|');
+    if (!b1) return;
+    std::string taskId(pay, b1 - pay);
+    const char* rest = b1 + 1;
+    const char* b2 = strchr(rest, '|');
+    std::string fnName = b2 ? std::string(rest, b2 - rest) : std::string(rest);
+    const char* arg = b2 ? (b2 + 1) : "";
+    if (!NativeSubmitAsyncTask(taskId.c_str(), fnName.c_str(), arg)) {
+        NativeSetSharedState(("async_" + taskId).c_str(), "ERR: async queue full or invalid");
+    }
+}
+
 static void OnCallNativeCmd(const char*, const char* pay) {
     if (!pay) return;
     const char* bar = strchr(pay, '|');
@@ -578,10 +636,12 @@ static DWORD WINAPI Loader(LPVOID) {
     for (HANDLE h = FindFirstFileA((sdir + "\\*.dll").c_str(), &fd); h != INVALID_HANDLE_VALUE;) {
         do { DeleteFileA((sdir + "\\" + fd.cFileName).c_str()); } while (FindNextFileA(h, &fd)); FindClose(h); break;
     }
-        OpenMWPluginAPI api{ OPENMW_NATIVE_API_VERSION, g_base, g_sz, &Log, &Scan, &NativeHook, &NativeUnhook, &NativeReadMemory, &NativeWriteMemory, &NativeSetSharedState, &NativeRegisterCmd, &NativeUnregisterCmd, &NativeEmitLuaEvent, &NativeGetPluginConfig, &NativeSetPluginConfig, &NativeGetPluginConfigInt, &NativeSetPluginConfigInt, &NativeIncrementPluginConfigInt, &NativeGetLoadedPluginCount, &NativeGetLoadedPluginName, &NativeResolveAddress, &NativeRegisterNativeFunction, &NativeRegisterAllowedRva, &NativeInvokeRva };
+        OpenMWPluginAPI api{ OPENMW_NATIVE_API_VERSION, g_base, g_sz, &Log, &Scan, &NativeHook, &NativeUnhook, &NativeReadMemory, &NativeWriteMemory, &NativeSetSharedState, &NativeRegisterCmd, &NativeUnregisterCmd, &NativeEmitLuaEvent, &NativeGetPluginConfig, &NativeSetPluginConfig, &NativeGetPluginConfigInt, &NativeSetPluginConfigInt, &NativeIncrementPluginConfigInt, &NativeGetLoadedPluginCount, &NativeGetLoadedPluginName, &NativeResolveAddress, &NativeRegisterNativeFunction, &NativeRegisterAllowedRva, &NativeInvokeRva, &NativeSubmitAsyncTask };
     NativeRegisterCmd("CALL_NATIVE", &OnCallNativeCmd);
     NativeRegisterCmd("SCAN_PATTERN", &OnScanPatternCmd);
     NativeRegisterCmd("INVOKE_RVA", &OnInvokeRvaCmd);
+    NativeRegisterCmd("SUBMIT_ASYNC", &OnSubmitAsyncCmd);
+    g_asyncWorker = std::thread(&AsyncWorkerLoop);
     for (HANDLE h = FindFirstFileA((pdir + "\\*.dll").c_str(), &fd); h != INVALID_HANDLE_VALUE;) {
         do {
             if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
@@ -606,6 +666,8 @@ static DWORD WINAPI Loader(LPVOID) {
             }
         }
     }
+    g_asyncCv.notify_all();
+    if (g_asyncWorker.joinable()) g_asyncWorker.join();
     return 0;
 }
 BOOL WINAPI DllMain(HINSTANCE hi, DWORD r, LPVOID) {

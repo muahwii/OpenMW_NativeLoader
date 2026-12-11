@@ -42,7 +42,7 @@ local api = {
             if fn == nil or list[i] == fn then table.remove(list, i) end
         end
     end,
-    version = 15,
+    version = 16,
     callNative = function(fnName, arg)
         local nm = tostring(fnName or ""):gsub("[^%w_.-]", "")
         if nm == "" then return "" end
@@ -89,6 +89,13 @@ local api = {
         end
         api.sendPluginCommand("INVOKE_RVA", table.concat(parts, "|"))
         return st().lastRvaInvoke or ""
+    end,
+    submitAsyncTask = function(taskId, fnName, arg)
+        local tid = tostring(taskId or ""):gsub("[^%w_.-]", "")
+        local nm = tostring(fnName or ""):gsub("[^%w_.-]", "")
+        if tid == "" or nm == "" then return "" end
+        api.sendPluginCommand("SUBMIT_ASYNC", tid .. "|" .. nm .. "|" .. tostring(arg or ""):gsub("[\r\n|]", " "))
+        return st()["async_" .. tid] or ""
     end,
     peekMemoryRva = function(hexRva, len)
         local r = tostring(hexRva or "1000"):gsub("^0[xX]", ""):gsub("[^0-9A-Fa-f]", "")
