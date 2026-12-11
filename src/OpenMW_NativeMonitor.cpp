@@ -45,6 +45,12 @@ static void ReadShm(HANDLE& hMap, const char*& pView, const char* name, size_t s
     if (pView) { memcpy(out, pView, outSz - 1); out[outSz - 1] = 0; }
     else { out[0] = 0; }
 }
+static std::string GetKvVal(const std::vector<std::pair<std::string, std::string>>& rows, const char* key, const char* defVal = "n/a") {
+    for (const auto& kv : rows) {
+        if (kv.first == key) return kv.second;
+    }
+    return defVal;
+}
 static std::vector<std::pair<std::string, std::string>> ParseKV(const char* raw, const std::string& filter) {
     std::vector<std::pair<std::string, std::string>> rows;
     if (!raw || !raw[0]) return rows;
@@ -187,7 +193,7 @@ static std::string PromptInput(HANDLE hOut, const char* prompt) {
     return std::string(buf);
 }
 int main() {
-    SetConsoleTitleA("OpenMW_NativeLoader v2.17.1 - Live Inspector & Monitor");
+    SetConsoleTitleA("OpenMW_NativeLoader v2.18.0 - Live Inspector & Monitor");
     HANDLE hOut = GetStdHandle(STD_OUTPUT_HANDLE);
     CONSOLE_CURSOR_INFO ci{ 1, FALSE }; SetConsoleCursorInfo(hOut, &ci);
     system("cls");
@@ -252,13 +258,29 @@ int main() {
                 }
                 system("cls"); prevFrame[0] = 0;
             }
+            else if (ch == 't' || ch == 'T') {
+                std::string fpsStr = PromptInput(hOut, "Set Target FPS Cap (0 = uncapped, e.g. 60): ");
+                if (!fpsStr.empty()) {
+                    SendExtCmd(seq, ("PLGCMD|SetTargetFps|" + fpsStr).c_str());
+                }
+                system("cls"); prevFrame[0] = 0;
+            }
             else if (ch == 'c' || ch == 'C') { system("cls"); prevFrame[0] = 0; }
             else if (ch == 'q' || ch == 'Q') break;
         }
 
-        auto kvRows = ParseKV(curS, viewMode == 2 ? kvFilter : "");
+        auto allKvRows = ParseKV(curS, "");
+        auto kvRows = (viewMode == 2 && !kvFilter.empty()) ? ParseKV(curS, kvFilter) : allKvRows;
         std::string body;
         if (viewMode == 1) {
+            char hookStrip[256]{};
+            snprintf(hookStrip, sizeof(hookStrip),
+                "[EngineHooks C-VM Telemetry] FPS: %s | Frame: %s ms | Lua pcalls: %s | Lua states: %s\n------------------------------------------------------------\n",
+                GetKvVal(allKvRows, "hook.fps", "--").c_str(),
+                GetKvVal(allKvRows, "hook.frametime_ms", "--").c_str(),
+                GetKvVal(allKvRows, "hook.lua_pcalls", "0").c_str(),
+                GetKvVal(allKvRows, "hook.lua_states", "0").c_str());
+            body += hookStrip;
             body += "[Bridge Telemetry]\n"; body += curB[0] ? curB : "(waiting for Local\\OpenMW_NativeBridge...)\n";
             char kvHdr[128]{}; snprintf(kvHdr, sizeof(kvHdr), "\n------------------------------------------------------------\n[Plugin State] (%zu active keys | %zu / 4096 B)\n", kvRows.size(), strlen(curS));
             body += kvHdr; body += curS[0] ? curS : "(none)\n";
@@ -306,11 +328,11 @@ int main() {
 
         char frame[16384]{};
         snprintf(frame, sizeof(frame),
-            "=== OpenMW_NativeLoader v2.17.1 Inspector [%s] ===\n"
+            "=== OpenMW_NativeLoader v2.18.0 Inspector [%s] ===\n"
             "Views: [1] Overview  [2] PluginState KV  [3] Plugins/Cmd  [4] Event Ring  [5] Config & Log  (Active: [%d])\n"
             "========================================================================\n%s"
             "========================================================================\n"
-            "Actions: [B] Beep  [R] Reload  [F] Flash  [O] Overlay  [E] Ping  [P] PLGCMD  [I] Set INI\n"
+            "Actions: [B] Beep  [R] Reload  [F] Flash  [O] Overlay  [E] Ping  [P] PLGCMD  [I] Set INI  [T] Cap FPS\n"
             "Tools:   [S] Filter   [X] Clear   [D] Snapshot   [K] Clear Log   [C] Redraw   [Q] Quit\n",
             alive ? "CONNECTED" : "WAITING FOR OPENMW.EXE", viewMode, body.c_str());
         if (strcmp(frame, prevFrame) != 0) {
