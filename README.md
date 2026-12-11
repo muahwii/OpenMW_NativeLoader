@@ -1,4 +1,4 @@
-# OpenMW_NativeLoader — CSSE (v2.23.0 / CSSE SDK v20)
+# OpenMW_NativeLoader — CSSE (v2.24.0 / CSSE SDK v20)
 
 **SKSE/OBSE-style native C++20 Script Extender (`version.dll` proxy), two-way OpenMW-Lua C-VM bridge (`csse.*`), and transparent performance/gameplay HUD for OpenMW 0.49, 0.50, and 0.51+ on Windows x64.**
 

@@ -997,6 +997,25 @@ static void OnSubmitAsyncCmd(const char*, const char* pay) {
     }
 }
 
+static void PublishCsseRegistry() {
+    char vbuf[16]{}; snprintf(vbuf, sizeof(vbuf), "%u", OPENMW_NATIVE_API_VERSION);
+    NativeSetSharedState("csse_sdk_ver", vbuf);
+    {
+        std::lock_guard<std::mutex> lk(g_fnMtx);
+        std::string fns;
+        for (const auto& kv : g_nativeFuncs) { if (!fns.empty()) fns += ","; fns += kv.first; }
+        NativeSetSharedState("csse_native_funcs", fns.empty() ? "(none)" : fns.c_str());
+    }
+    {
+        std::lock_guard<std::mutex> lk(g_csseMtx);
+        std::string cmds, ifaces;
+        for (const auto& kv : g_consoleCmds) { if (!cmds.empty()) cmds += ","; cmds += kv.first; }
+        for (const auto& kv : g_sharedInterfaces) { if (!ifaces.empty()) ifaces += ","; ifaces += kv.first; }
+        NativeSetSharedState("csse_console_cmds", cmds.empty() ? "(none)" : cmds.c_str());
+        NativeSetSharedState("csse_shared_ifaces", ifaces.empty() ? "(none)" : ifaces.c_str());
+    }
+}
+
 static void OnCallNativeCmd(const char*, const char* pay) {
     if (!pay) return;
     const char* bar = strchr(pay, '|');
@@ -1062,10 +1081,10 @@ static DWORD WINAPI Loader(LPVOID) {
             if (LoadShd(fd.cFileName, pdir + "\\" + fd.cFileName, sdir, api, pl)) { Log("[OK] Shadow-loaded: %s", fd.cFileName); g_plugs.push_back(pl); }
         } while (FindNextFileA(h, &fd)); FindClose(h); break;
     }
-    PublishLoadedPlugins(); NativeSendPluginMessage("CSSE", "*", CSSE_MSG_POST_LOAD, nullptr, 0); uint64_t tHot = GetTickCount64();
+    PublishLoadedPlugins(); NativeSendPluginMessage("CSSE", "*", CSSE_MSG_POST_LOAD, nullptr, 0); PublishCsseRegistry(); uint64_t tHot = GetTickCount64();
     while (g_alive.load()) {
         Sleep(25);
-        PollPluginCommands();
+        PollPluginCommands(); static uint32_t s_regTick = 0; if ((++s_regTick % 40) == 0) PublishCsseRegistry();
         if (GetTickCount64() - tHot < 500) continue;
         tHot = GetTickCount64();
         bool f = (GetFileAttributesA(flg.c_str()) != INVALID_FILE_ATTRIBUTES);

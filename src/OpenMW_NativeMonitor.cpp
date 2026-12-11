@@ -193,7 +193,7 @@ static std::string PromptInput(HANDLE hOut, const char* prompt) {
     return std::string(buf);
 }
 int main() {
-    SetConsoleTitleA("OpenMW_NativeLoader v2.23.0 - Live Inspector & Monitor");
+    SetConsoleTitleA("OpenMW_NativeLoader v2.24.0 - Live Inspector & Monitor");
     HANDLE hOut = GetStdHandle(STD_OUTPUT_HANDLE);
     CONSOLE_CURSOR_INFO ci{ 1, FALSE }; SetConsoleCursorInfo(hOut, &ci);
     system("cls");
@@ -322,13 +322,13 @@ int main() {
                 }
             }
         } else {
-            if (viewMode == 6) { body += "[CSSE Native API & 12-Event Explorer (SDK v20 — 51 C++ Symbols)]\n  LuaJIT: csse.getVersion, csse.call, csse.resolve, csse.writeCoSave, csse.readCoSave, csse.isKeyDown, csse.consumeKey, csse.execConsole\n  Events: OnActorDeath, OnActorHit, OnWeaponSwing, OnSpellCast, OnItemEquipped, OnItemAdded, OnCellChanged, OnCombatStarted, OnCombatEnded, OnPlayerLevelUp, OnGameLoaded, OnGameSaved\n  Bridge: GetPlayerSnapshot, ModActorVital, GiveItem, CastSpell, SetGameWeather, SetTimeScale, QueueMainThreadTask\n"; } else { body += "[SDK v6 Plugin Configs (OpenMW_Plugins\\*.ini)]\n" + ListPluginConfigs(kvFilter);
+            if (viewMode == 6) { body += "[CSSE Live Runtime API & Registry Explorer (" + std::string(alive ? "LIVE RUNTIME" : "OFFLINE - LAUNCH OPENMW") + ")]\n  Active SDK Version : " + GetKvVal(kvRows, "csse_sdk_ver", "offline") + "\n  Loaded Plugins     : " + GetKvVal(kvRows, "loadedPlugins", "offline") + "\n  Registered C++ Fns : " + GetKvVal(kvRows, "csse_native_funcs", "offline") + "\n  Console Commands   : " + GetKvVal(kvRows, "csse_console_cmds", "offline") + "\n  Shared Interfaces  : " + GetKvVal(kvRows, "csse_shared_ifaces", "offline") + "\n  LuaJIT C-VM Table  : csse.getVersion, csse.call, csse.resolve, csse.writeCoSave, csse.readCoSave, csse.isKeyDown, csse.consumeKey, csse.execConsole\n"; } else { body += "[SDK v6 Plugin Configs (OpenMW_Plugins\\*.ini)]\n" + ListPluginConfigs(kvFilter);
             body += "\n------------------------------------------------------------\n[Loader Log Tail (OpenMW_NativeLoader.log)]\n" + ReadLogTail(kvFilter); }
         }
 
         char frame[16384]{};
         snprintf(frame, sizeof(frame),
-            "=== OpenMW_NativeLoader v2.23.0 Inspector [%s] ===\n"
+            "=== OpenMW_NativeLoader v2.24.0 Inspector [%s] ===\n"
             "Views: [1] Overview  [2] KV  [3] Plugins  [4] Events  [5] Config/Log  [6] API Explorer (Active: [%d])\n"
             "========================================================================\n%s"
             "========================================================================\n"

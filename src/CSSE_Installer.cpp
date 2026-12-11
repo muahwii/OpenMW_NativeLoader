@@ -90,7 +90,18 @@ static LRESULT CALLBACK WndProc(HWND hw, UINT m, WPARAM wp, LPARAM lp) {
     return DefWindowProcA(hw, m, wp, lp);
 }
 int WINAPI WinMain(HINSTANCE hi, HINSTANCE, LPSTR cmd, int ns) {
-    if (cmd && strstr(cmd, "--verify")) { std::string r = DoVerify(DetectOpenMWDir()); AttachConsole(ATTACH_PARENT_PROCESS); printf("%s\n", r.c_str()); return (r.find("OK:") != std::string::npos) ? 0 : 1; }
+    if (cmd && *cmd) {
+    auto extractArg = [&](const char* flag) -> std::string {
+        const char* p = strstr(cmd, flag); if (!p) return "";
+        p += strlen(flag); while (*p == ' ' || *p == '"') ++p;
+        const char* e = p; while (*e && *e != '"' && !(e[0] == ' ' && e[1] == '-')) ++e;
+        std::string s(p, e - p); while (!s.empty() && (s.back() == ' ' || s.back() == '\r' || s.back() == '\n')) s.pop_back();
+        return s;
+    };
+    if (strstr(cmd, "--install")) { std::string d = extractArg("--install"); if (d.empty()) d = DetectOpenMWDir(); std::string r = DoInstall(d); AttachConsole(ATTACH_PARENT_PROCESS); printf("%s\n", r.c_str()); return (r.find("DONE:") != std::string::npos) ? 0 : 1; }
+    if (strstr(cmd, "--uninstall")) { std::string d = extractArg("--uninstall"); if (d.empty()) d = DetectOpenMWDir(); std::string r = DoUninstall(d); AttachConsole(ATTACH_PARENT_PROCESS); printf("%s\n", r.c_str()); return (r.find("DONE:") != std::string::npos) ? 0 : 1; }
+    if (strstr(cmd, "--verify")) { std::string d = extractArg("--verify"); if (d.empty()) d = DetectOpenMWDir(); std::string r = DoVerify(d); AttachConsole(ATTACH_PARENT_PROCESS); printf("%s\n", r.c_str()); return (r.find("OK:") != std::string::npos && r.find("[MISSING]") == std::string::npos && r.find("INCOMPATIBLE") == std::string::npos) ? 0 : 1; }
+}
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     WNDCLASSA wc{}; wc.lpfnWndProc = WndProc; wc.hInstance = hi; wc.hCursor = LoadCursorA(nullptr, IDC_ARROW); wc.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW+1); wc.lpszClassName = "CSSEInst"; RegisterClassA(&wc);
     HWND hw = CreateWindowA("CSSEInst", "CSSE Setup — ChitScript Script Extender (SDK v20)", WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX, CW_USEDEFAULT, CW_USEDEFAULT, 662, 392, nullptr, nullptr, hi, nullptr);
