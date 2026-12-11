@@ -1027,6 +1027,7 @@ struct AsyncJob { std::string taskId, fnName, arg; };
 static std::mutex g_asyncMtx;
 static std::condition_variable g_asyncCv;
 static std::queue<AsyncJob> g_asyncQueue;
+static void AsyncWorkerLoop();
 static HANDLE g_hAsyncThread = nullptr;
 static DWORD WINAPI AsyncWorkerThreadProc(LPVOID) { AsyncWorkerLoop(); return 0; }
 
