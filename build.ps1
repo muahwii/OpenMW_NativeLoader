@@ -18,6 +18,7 @@ $flags = @("-O2", "-shared", "-std=c++20", "-Wall", "-Wextra", "-Werror", "-Isrc
 & x86_64-w64-mingw32-g++ @flags src\OpenMW_Overlay.cpp @res -o dist\OpenMW_Overlay.dll -lgdi32 -luser32 -ldwmapi; if ($LASTEXITCODE -ne 0) { exit 1 }
 & x86_64-w64-mingw32-g++ @flags src\OpenMW_PhysicsEngine.cpp @res -o dist\OpenMW_PhysicsEngine.dll; if ($LASTEXITCODE -ne 0) { exit 1 }
 & x86_64-w64-mingw32-g++ @flags src\OpenMW_MemoryLab.cpp @res -o dist\OpenMW_MemoryLab.dll; if ($LASTEXITCODE -ne 0) { exit 1 }
+& x86_64-w64-mingw32-g++ @flags src\OpenMW_EngineHooks.cpp third_party\minhook\src\*.c third_party\minhook\src\hde\*.c -Ithird_party\minhook\include @res -o dist\OpenMW_EngineHooks.dll -lopengl32 -lwinmm; if ($LASTEXITCODE -ne 0) { exit 1 }
 & x86_64-w64-mingw32-g++ -O2 -std=c++20 -Wall -Wextra -Werror -Isrc -static-libgcc -static-libstdc++ src\OpenMW_NativeMonitor.cpp @res -o dist\OpenMW_NativeMonitor.exe; if ($LASTEXITCODE -ne 0) { exit 1 }
 if (Test-Path "examples\OpenMW_NativeExt.cpp") {
     & x86_64-w64-mingw32-g++ @flags examples\OpenMW_NativeExt.cpp third_party\minhook\src\*.c third_party\minhook\src\hde\*.c -Ithird_party\minhook\include -o dist\examples\OpenMW_NativeExt.dll; if ($LASTEXITCODE -ne 0) { exit 1 }
@@ -52,7 +53,7 @@ if ($Package) {
     New-Item -ItemType Directory -Path dist\pkg\OpenMW_Plugins, dist\pkg\sdk, dist\pkg\examples -Force | Out-Null
     Copy-Item dist\version.dll, dist\OpenMW_NativeMonitor.exe, dist\SHA256SUMS.txt, README.md, API_REFERENCE.md, CHANGELOG.md, LICENSE dist\pkg\
     Copy-Item src\openmw_native_api.h dist\pkg\sdk\
-    Copy-Item dist\OpenMW_LuaBridge.dll, dist\OpenMW_Overlay.dll, dist\OpenMW_PhysicsEngine.dll, dist\OpenMW_MemoryLab.dll dist\pkg\OpenMW_Plugins\
+    Copy-Item dist\OpenMW_LuaBridge.dll, dist\OpenMW_Overlay.dll, dist\OpenMW_PhysicsEngine.dll, dist\OpenMW_MemoryLab.dll, dist\OpenMW_EngineHooks.dll dist\pkg\OpenMW_Plugins\
     Copy-Item lua_mod dist\pkg\ -Recurse
     Copy-Item examples\* dist\pkg\examples\ -Recurse
     if (Test-Path dist\examples\*.dll) { Copy-Item dist\examples\*.dll dist\pkg\examples\ }
@@ -64,7 +65,7 @@ if ($Deploy) {
         if (Test-Path $root) {
             New-Item -ItemType Directory -Path "$root\OpenMW_Plugins" -Force | Out-Null
             Copy-Item dist\version.dll, dist\OpenMW_NativeMonitor.exe "$root\" -Force
-            Copy-Item dist\OpenMW_LuaBridge.dll, dist\OpenMW_Overlay.dll, dist\OpenMW_PhysicsEngine.dll, dist\OpenMW_MemoryLab.dll, dist\examples\CustomPluginTemplate.dll "$root\OpenMW_Plugins\" -Force
+            Copy-Item dist\OpenMW_LuaBridge.dll, dist\OpenMW_Overlay.dll, dist\OpenMW_PhysicsEngine.dll, dist\OpenMW_MemoryLab.dll, dist\OpenMW_EngineHooks.dll, dist\examples\CustomPluginTemplate.dll "$root\OpenMW_Plugins\" -Force
             Write-Host "Deployed to $root"
         }
     }
