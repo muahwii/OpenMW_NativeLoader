@@ -19,8 +19,13 @@ using LuaCFunction = int(__cdecl*)(void* L);
 using LuaPushCClosureFn = void(__cdecl*)(void* L, LuaCFunction fn, int n);
 using LuaSetFieldFn = void(__cdecl*)(void* L, int idx, const char* k);
 using LuaPushNumberFn = void(__cdecl*)(void* L, double n);
+using LuaPushBooleanFn = void(__cdecl*)(void* L, int b);
 using LuaPushStringFn = const char*(__cdecl*)(void* L, const char* s);
 using LuaToLStringFn = const char*(__cdecl*)(void* L, int idx, size_t* len);
+using LuaToNumberFn = double(__cdecl*)(void* L, int idx);
+using LuaToBooleanFn = int(__cdecl*)(void* L, int idx);
+using LuaCreateTableFn = void(__cdecl*)(void* L, int narr, int nrec);
+using LuaSetTopFn = void(__cdecl*)(void* L, int idx);
 
 static SdlSwapWindowFn g_origSdlSwap = nullptr;
 static WglSwapBuffersFn g_origWglSwap = nullptr;
@@ -28,8 +33,16 @@ static LuaPcallFn g_origLuaPcall = nullptr;
 static LuaPushCClosureFn g_luaPushCClosure = nullptr;
 static LuaSetFieldFn g_luaSetField = nullptr;
 static LuaPushNumberFn g_luaPushNumber = nullptr;
+static LuaPushBooleanFn g_luaPushBoolean = nullptr;
 static LuaPushStringFn g_luaPushString = nullptr;
 static LuaToLStringFn g_luaToLString = nullptr;
+static LuaToNumberFn g_luaToNumber = nullptr;
+static LuaToBooleanFn g_luaToBoolean = nullptr;
+static LuaCreateTableFn g_luaCreateTable = nullptr;
+static LuaSetTopFn g_luaSetTop = nullptr;
+static HWND g_gameHwnd = nullptr;
+static WNDPROC g_origWndProc = nullptr;
+static std::atomic<uint64_t> g_consumedKeys[4] = {};
 static void *g_tSdlSwap = nullptr, *g_tWglSwap = nullptr, *g_tLuaPcall = nullptr;
 static thread_local bool t_inHook = false;
 static std::mutex g_luaMtx;
@@ -123,6 +136,59 @@ static int __cdecl LuaNative_ReadCoSave(void* L) {
     return 1;
 }
 
+static void SetVkConsumed(int vk, bool enable) {
+    if (vk <= 0 || vk >= 256) return;
+    int word = vk >> 6;
+    uint64_t bit = 1ULL << (vk & 63);
+    if (enable) g_consumedKeys[word].fetch_or(bit, std::memory_order_relaxed);
+    else g_consumedKeys[word].fetch_and(~bit, std::memory_order_relaxed);
+}
+
+static bool IsVkConsumed(int vk) {
+    if (vk <= 0 || vk >= 256) return false;
+    return (g_consumedKeys[vk >> 6].load(std::memory_order_relaxed) & (1ULL << (vk & 63))) != 0;
+}
+
+static int __cdecl LuaNative_IsKeyDown(void* L) {
+    int vk = g_luaToNumber ? static_cast<int>(g_luaToNumber(L, 1)) : 0;
+    bool down = (vk > 0 && vk < 256) ? ((GetAsyncKeyState(vk) & 0x8000) != 0) : false;
+    if (g_luaPushBoolean) g_luaPushBoolean(L, down ? 1 : 0);
+    else if (g_luaPushNumber) g_luaPushNumber(L, down ? 1.0 : 0.0);
+    return 1;
+}
+
+static int __cdecl LuaNative_ConsumeKey(void* L) {
+    int vk = g_luaToNumber ? static_cast<int>(g_luaToNumber(L, 1)) : 0;
+    bool en = g_luaToBoolean ? (g_luaToBoolean(L, 2) != 0) : true;
+    SetVkConsumed(vk, en);
+    if (g_luaPushBoolean) g_luaPushBoolean(L, (vk > 0 && vk < 256) ? 1 : 0);
+    else if (g_luaPushNumber) g_luaPushNumber(L, (vk > 0 && vk < 256) ? 1.0 : 0.0);
+    return 1;
+}
+
+static LRESULT CALLBACK CsseWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    if (msg == WM_KEYDOWN || msg == WM_KEYUP || msg == WM_SYSKEYDOWN || msg == WM_SYSKEYUP) {
+        int vk = static_cast<int>(wp & 0xFF);
+        if (IsVkConsumed(vk)) return 0;
+    }
+    return g_origWndProc ? CallWindowProcW(g_origWndProc, hwnd, msg, wp, lp) : DefWindowProcW(hwnd, msg, wp, lp);
+}
+
+static void EnsureWndProcHooked() {
+    if (g_origWndProc) return;
+    HWND fg = GetForegroundWindow();
+    DWORD pid = 0;
+    if (fg) GetWindowThreadProcessId(fg, &pid);
+    if (fg && pid == GetCurrentProcessId()) {
+        WNDPROC prev = reinterpret_cast<WNDPROC>(SetWindowLongPtrW(fg, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(&CsseWndProc)));
+        if (prev && prev != &CsseWndProc) {
+            g_gameHwnd = fg;
+            g_origWndProc = prev;
+            if (g_api && g_api->Log) g_api->Log("[EngineHooks:CSSE] Hooked game WndProc on HWND 0x%p", fg);
+        }
+    }
+}
+
 static void OnSetTargetFpsCmd(const char* channel, const char* payload) {
     (void)channel;
     if (!payload) return;
@@ -157,7 +223,25 @@ static void InjectLuaVmFunctions(void* L) {
     g_luaPushCClosure(L, &LuaNative_Resolve, 0);     g_luaSetField(L, LUA_GLOBALSINDEX, "_OpenMWNative_Resolve");
     g_luaPushCClosure(L, &LuaNative_WriteCoSave, 0); g_luaSetField(L, LUA_GLOBALSINDEX, "_OpenMWNative_WriteCoSave");
     g_luaPushCClosure(L, &LuaNative_ReadCoSave, 0);  g_luaSetField(L, LUA_GLOBALSINDEX, "_OpenMWNative_ReadCoSave");
-    if (g_api && g_api->Log) g_api->Log("[EngineHooks:LuaVM] Bound 4 C globals into lua_State* 0x%p", L);
+    g_luaPushCClosure(L, &LuaNative_IsKeyDown, 0);   g_luaSetField(L, LUA_GLOBALSINDEX, "_OpenMWNative_IsKeyDown");
+    g_luaPushCClosure(L, &LuaNative_ConsumeKey, 0);  g_luaSetField(L, LUA_GLOBALSINDEX, "_OpenMWNative_ConsumeKey");
+
+    if (g_luaCreateTable) {
+        g_luaCreateTable(L, 0, 12);
+        g_luaPushCClosure(L, &LuaNative_GetVersion, 0);  g_luaSetField(L, -2, "getVersion");
+        g_luaPushCClosure(L, &LuaNative_Call, 0);        g_luaSetField(L, -2, "call");
+        g_luaPushCClosure(L, &LuaNative_Resolve, 0);     g_luaSetField(L, -2, "resolve");
+        g_luaPushCClosure(L, &LuaNative_WriteCoSave, 0); g_luaSetField(L, -2, "writeCoSave");
+        g_luaPushCClosure(L, &LuaNative_ReadCoSave, 0);  g_luaSetField(L, -2, "readCoSave");
+        g_luaPushCClosure(L, &LuaNative_IsKeyDown, 0);   g_luaSetField(L, -2, "isKeyDown");
+        g_luaPushCClosure(L, &LuaNative_ConsumeKey, 0);  g_luaSetField(L, -2, "consumeKey");
+        g_luaPushCClosure(L, &LuaNative_GetFps, 0);      g_luaSetField(L, -2, "getFps");
+        g_luaPushCClosure(L, &LuaNative_GetFrameMs, 0);  g_luaSetField(L, -2, "getFrameMs");
+        g_luaPushCClosure(L, &LuaNative_GetLuaStats, 0); g_luaSetField(L, -2, "getLuaStats");
+        g_luaPushCClosure(L, &LuaNative_Ping, 0);        g_luaSetField(L, -2, "ping");
+        g_luaSetField(L, LUA_GLOBALSINDEX, "csse");
+    }
+    if (g_api && g_api->Log) g_api->Log("[EngineHooks:CSSE] Bound csse.* table & C globals into lua_State* 0x%p", L);
 }
 
 static int __cdecl Detour_LuaPcall(void* L, int nargs, int nresults, int errfunc) {
@@ -169,6 +253,7 @@ static int __cdecl Detour_LuaPcall(void* L, int nargs, int nresults, int errfunc
 static void OnFramePreSwap() {
     if (t_inHook) return;
     t_inHook = true;
+    EnsureWndProcHooked();
     static bool wasF7 = false;
     bool f7Down = (GetAsyncKeyState(VK_F7) & 0x8000) != 0;
     if (f7Down && !wasF7) g_hudVisible.store(!g_hudVisible.load(std::memory_order_relaxed), std::memory_order_relaxed);
@@ -243,6 +328,11 @@ extern "C" __declspec(dllexport) bool OpenMWPlugin_Init(const OpenMWPluginAPI* a
     HMODULE hLua = GetModuleHandleA("lua51.dll"); if (!hLua) hLua = LoadLibraryA("lua51.dll");
     if (hLua) {
         g_luaPushCClosure = (LuaPushCClosureFn)(void*)GetProcAddress(hLua, "lua_pushcclosure");
+        g_luaPushBoolean  = (LuaPushBooleanFn)(void*)GetProcAddress(hLua, "lua_pushboolean");
+        g_luaToNumber     = (LuaToNumberFn)(void*)GetProcAddress(hLua, "lua_tonumber");
+        g_luaToBoolean    = (LuaToBooleanFn)(void*)GetProcAddress(hLua, "lua_toboolean");
+        g_luaCreateTable  = (LuaCreateTableFn)(void*)GetProcAddress(hLua, "lua_createtable");
+        g_luaSetTop       = (LuaSetTopFn)(void*)GetProcAddress(hLua, "lua_settop");
         g_luaSetField     = (LuaSetFieldFn)(void*)GetProcAddress(hLua, "lua_setfield");
         g_luaPushNumber   = (LuaPushNumberFn)(void*)GetProcAddress(hLua, "lua_pushnumber");
         g_luaPushString   = (LuaPushStringFn)(void*)GetProcAddress(hLua, "lua_pushstring");
