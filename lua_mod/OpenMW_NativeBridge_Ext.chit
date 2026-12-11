@@ -1,0 +1,27 @@
+mod "OpenMW_NativeBridge_Ext" version "2.16.0"
+import math, entity, combat, world, native, ui
+
+cpp_native bridge_telemetry_hash(double fps):
+    unsigned int h = static_cast<unsigned int>(fps * 100.0) ^ 0x4F4D5731u;
+    char buf[32];
+    std::snprintf(buf, sizeof(buf), "%08X", h);
+    return std::string(buf);
+
+state hud_visible = false
+
+on key("F8"):
+    if hud_visible:
+        hud_visible = false
+        ui.clear("nl_fps")
+        ui.clear("nl_hash")
+        say "NativeLoader HUD hidden"
+    else:
+        hud_visible = true
+        say "NativeLoader HUD enabled (F8)"
+
+every 0.25s:
+    if hud_visible:
+        fps = native.fps()
+        sig = cpp.bridge_telemetry_hash(fps)
+        ui.text("nl_fps", 18, 18, "OpenMW NativeLoader v2.16 | {fps} FPS")
+        ui.text("nl_hash", 18, 38, "Engine Sig: 0x{sig} | Cell: {world.cell_name()}")

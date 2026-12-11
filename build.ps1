@@ -1,4 +1,4 @@
-﻿param([switch]$Deploy, [switch]$Clean, [switch]$Package, [switch]$Test, [string]$BumpVersion)
+param([switch]$Deploy, [switch]$Clean, [switch]$Package, [switch]$Test, [string]$BumpVersion)
 if ($BumpVersion -match '^\d+\.\d+\.\d+$') {
     $c = $BumpVersion.Replace('.', ',')
     (Get-Content src\version_info.rc -Raw) -replace '\d+,\d+,\d+,0', "$c,0" -replace '\d+\.\d+\.\d+\.0', "$BumpVersion.0" | Set-Content src\version_info.rc -NoNewline
@@ -71,3 +71,10 @@ if ($Deploy) {
     }
 }
 Write-Host "Built all targets cleanly into dist\!"
+
+$chitExe = "$HOME\OneDrive\Desktop\ChitScript\dist\chitlang.exe"
+if (Test-Path $chitExe) {
+    Get-ChildItem -Path "$PSScriptRoot\lua_mod" -Filter "*.chit" -ErrorAction SilentlyContinue | ForEach-Object {
+        & $chitExe build $_.FullName "C:\Morrowind Remastered\mods"
+    }
+}
