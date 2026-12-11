@@ -1191,6 +1191,6 @@ static DWORD WINAPI Loader(LPVOID) {
 }
 BOOL WINAPI DllMain(HINSTANCE hi, DWORD r, LPVOID) {
     if (r == DLL_PROCESS_ATTACH) { DisableThreadLibraryCalls(hi); InitVer(); CreateThread(nullptr, 0, Loader, nullptr, 0, nullptr); }
-    else if (r == DLL_PROCESS_DETACH) { g_detaching.store(true); g_alive.store(false); g_asyncCv.notify_all(); if (g_asyncWorker.joinable()) g_asyncWorker.detach(); for (auto& p : g_plugs) UnloadShd(p); if (g_log) fclose(g_log); }
+    else if (r == DLL_PROCESS_DETACH) { g_detaching.store(true); g_alive.store(false); if (g_log) { fflush(g_log); fclose(g_log); g_log = nullptr; } }
     return TRUE;
 }
