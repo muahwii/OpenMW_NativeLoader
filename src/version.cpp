@@ -267,7 +267,8 @@ static bool CheckPluginDeps(const char* csvDeps) {
 static bool LoadShd(const std::string& nm, const std::string& src, const std::string& sdir, const OpenMWPluginAPI& api, Plug& out) {
     uint64_t mt = Mtime(src); if (!mt) return false;
     char shd[MAX_PATH]; snprintf(shd, MAX_PATH, "%s\\%s.%d.hot.dll", sdir.c_str(), nm.c_str(), ++g_gen);
-    if (!VerifyDllImportsPresent(src)) return false; if (!CopyFileA(src.c_str(), shd, FALSE)) return false;
+    if (!VerifyDllImportsPresent(src)) return false;
+    if (!CopyFileA(src.c_str(), shd, FALSE)) return false;
     HMODULE m = LoadLibraryA(shd); if (!m) { DeleteFileA(shd); return false; }
     auto qry = (OpenMWPluginQueryFn)(void*)GetProcAddress(m, "OpenMWPlugin_Query");
     if (qry) {
@@ -1087,7 +1088,7 @@ static DWORD WINAPI Loader(LPVOID) {
         MoveFileA(g_crashLogPath.c_str(), prevLog.c_str());
         if (lastFault[0]) NativeSetSharedState("prevCrashInfo", lastFault);
     }
-    AddVectoredExceptionHandler(1, NativeVehHandler); g_log = _fsopen((dir + "\\OpenMW_NativeLoader.log").c_str(), "w", _SH_DENYNO);
+    MODULEINFO mi0{}; if (GetModuleInformation(GetCurrentProcess(), GetModuleHandleA(nullptr), &mi0, sizeof(mi0)) && mi0.SizeOfImage < 8388608) return 0; AddVectoredExceptionHandler(1, NativeVehHandler); g_log = _fsopen((dir + "\\OpenMW_NativeLoader.log").c_str(), "w", _SH_DENYNO);
     MODULEINFO mi{};
     if (GetModuleInformation(GetCurrentProcess(), GetModuleHandleA(nullptr), &mi, sizeof(mi))) { g_base = (uintptr_t)mi.lpBaseOfDll; g_sz = mi.SizeOfImage; }
     Log("=== OpenMW Native Plugin Loader v0.3-wip (Hot-Reload) ===");
