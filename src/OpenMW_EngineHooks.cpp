@@ -1,4 +1,4 @@
-﻿#include <windows.h>
+#include <windows.h>
 #include <GL/gl.h>
 #include <mmsystem.h>
 #include <MinHook.h>
@@ -34,6 +34,7 @@ static void *g_tSdlSwap = nullptr, *g_tWglSwap = nullptr, *g_tLuaPcall = nullptr
 static thread_local bool t_inHook = false;
 static std::mutex g_luaMtx;
 static std::unordered_set<void*> g_injectedStates;
+static std::atomic<void*> g_fastStates[4] = {};
 static LARGE_INTEGER g_freq{}, g_lastTick{};
 static std::atomic<uint64_t> g_frames{0};
 static std::atomic<int> g_targetFps{0};
@@ -59,7 +60,17 @@ static int __cdecl LuaNative_Ping(void* L) {
 
 static void InjectLuaVmFunctions(void* L) {
     if (!L || !g_luaPushCClosure || !g_luaSetField) return;
-    { std::lock_guard<std::mutex> lk(g_luaMtx); if (!g_injectedStates.insert(L).second) return; }
+    for (int i = 0; i < 4; ++i) {
+        if (g_fastStates[i].load(std::memory_order_acquire) == L) return;
+    }
+    {
+        std::lock_guard<std::mutex> lk(g_luaMtx);
+        if (!g_injectedStates.insert(L).second) return;
+        for (int i = 0; i < 4; ++i) {
+            void* expected = nullptr;
+            if (g_fastStates[i].compare_exchange_strong(expected, L, std::memory_order_release)) break;
+        }
+    }
     constexpr int LUA_GLOBALSINDEX = -10002;
     g_luaPushCClosure(L, &LuaNative_GetFps, 0); g_luaSetField(L, LUA_GLOBALSINDEX, "_OpenMWNative_GetFps");
     g_luaPushCClosure(L, &LuaNative_Ping, 0);   g_luaSetField(L, LUA_GLOBALSINDEX, "_OpenMWNative_Ping");
