@@ -1035,6 +1035,7 @@ static void OnCallNativeCmd(const char*, const char* pay) {
 }
 
 static DWORD WINAPI Loader(LPVOID) {
+    Sleep(350);
     char ex[MAX_PATH]; GetModuleFileNameA(nullptr, ex, MAX_PATH);
     std::string dir(ex); dir = dir.substr(0, dir.find_last_of("\\/"));
     g_crashLogPath = dir + "\\OpenMW_CrashGuard.log";
@@ -1078,7 +1079,7 @@ static DWORD WINAPI Loader(LPVOID) {
         do {
             if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
             Plug pl{};
-            if (LoadShd(fd.cFileName, pdir + "\\" + fd.cFileName, sdir, api, pl)) { Log("[OK] Shadow-loaded: %s", fd.cFileName); g_plugs.push_back(pl); }
+            if (LoadShd(fd.cFileName, pdir + "\\" + fd.cFileName, sdir, api, pl)) { Log("[OK] Shadow-loaded: %s", fd.cFileName); g_plugs.push_back(pl); } else { Log("[FAIL] Plugin failed to load: %s", fd.cFileName); }
         } while (FindNextFileA(h, &fd)); FindClose(h); break;
     }
     PublishLoadedPlugins(); NativeSendPluginMessage("CSSE", "*", CSSE_MSG_POST_LOAD, nullptr, 0); PublishCsseRegistry(); uint64_t tHot = GetTickCount64();
