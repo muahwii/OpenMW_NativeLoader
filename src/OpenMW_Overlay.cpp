@@ -12,7 +12,7 @@ static const OpenMWPluginAPI* g_api = nullptr;
 static std::atomic<bool> g_run{false}, g_visible{true}, g_mini{false}, g_recCsv{false};
 static std::atomic<int> g_themeIdx{0}, g_cornerIdx{0};
 static HANDLE g_th = nullptr; static HWND g_ovWnd = nullptr;
-static int g_lastOvTog = -1, g_ovPosX = 18, g_ovPosY = 18, g_fpsIdx = 0, g_vkTog = VK_F7, g_vkThm = VK_F8, g_vkCor = VK_F9, g_vkMin = VK_F10, g_vkRec = VK_F11, g_vkBind = 0; static char g_bindCmd[128] = "";
+static int g_lastOvTog = -1, g_ovPosX = 18, g_ovPosY = 18, g_fpsIdx = 0, g_vkTog = VK_F7, g_vkThm = VK_F8, g_vkCor = VK_F12, g_vkMin = VK_F10, g_vkRec = VK_F11, g_vkBind = 0; static char g_bindCmd[128] = "";
 static COLORREF g_accent = RGB(64, 180, 255); static double g_fpsHist[60]{};
 static const COLORREF kThemes[5] = { RGB(64,180,255), RGB(245,195,65), RGB(80,240,140), RGB(245,85,95), RGB(185,120,255) };
 static uint64_t g_cfgMtime = 0; static char g_widKey[64] = "customPluginLastReply", g_widLbl[48] = "Plugin", g_widKey2[64] = "", g_widLbl2[48] = "Slot2"; static double g_widMax = 0.0, g_widMax2 = 0.0; static int g_showToast = 1; static uint32_t g_lastToastSeq = 0; static ULONGLONG g_toastTick = 0; static char g_toastTxt[96]{};

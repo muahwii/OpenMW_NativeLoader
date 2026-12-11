@@ -428,7 +428,7 @@ return { interfaceName="OpenMWNative", interface=api,
             api.setPluginConfigInt("OpenMW_NativeBridge", keys[slot], nxt)
             api.beep(nxt == 1 and 720 or 420, 55)
             api.setOverlayBanner(string.format("[F4 Setting] %s: %s", names[slot], nxt == 1 and "ON" or "OFF"), 2800)
-        elseif k.code == input.KEY.F5 then
+        elseif k.code == input.KEY.F3 then
             local idx = (api.getPluginConfigInt("OpenMW_NativeBridge", "quickActionIdx", 0) % 4) + 1
             api.setPluginConfigInt("OpenMW_NativeBridge", "quickActionIdx", idx)
             if idx == 1 then
