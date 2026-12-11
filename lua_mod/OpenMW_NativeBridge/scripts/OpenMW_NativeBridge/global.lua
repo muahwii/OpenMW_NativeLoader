@@ -30,7 +30,8 @@ local function dispatchEvt(ch, pay)
         end
     end
 end
-local api = {
+local api
+api = {
     onEvent = function(ch, fn)
         if type(ch) == "string" and ch ~= "" and type(fn) == "function" then
             listeners[ch] = listeners[ch] or {}
