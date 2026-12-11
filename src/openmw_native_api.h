@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <cstddef>
 
-#define OPENMW_NATIVE_API_VERSION 18
+#define OPENMW_NATIVE_API_VERSION 19
 
 enum CSSEMessageType : uint32_t {
     CSSE_MSG_POST_LOAD   = 1,
@@ -28,9 +28,19 @@ struct CSSEGameEvent {
     double value;
 };
 
+struct CSSEPluginInfo {
+    uint32_t infoVersion;
+    const char* name;
+    const char* author;
+    const char* version;
+    uint32_t minSdkVersion;
+    const char* requiredPlugins;
+};
+
 typedef void (*OpenMWPluginCmdFn)(const char* channel, const char* payload);
 typedef void (*CSSEMessageCallback)(const CSSEMessage* msg);
 typedef void (*CSSEGameEventCallback)(const CSSEGameEvent* ev);
+typedef void (*CSSEConsoleCmdCallback)(const char* args, char* outReply, size_t replySize);
 
 struct OpenMWPluginAPI {
     uint32_t apiVersion;
@@ -69,7 +79,10 @@ struct OpenMWPluginAPI {
     bool (*ExposeSharedInterface)(const char* interfaceName, void* ifacePtr);
     void* (*QuerySharedInterface)(const char* interfaceName);
     bool (*IsPluginLoaded)(const char* pluginName);
+    bool (*RegisterConsoleCommand)(const char* cmdName, const char* helpText, CSSEConsoleCmdCallback callback);
+    bool (*ExecuteConsoleCommand)(const char* cmdLine, char* outReply, size_t replySize);
 };
 
+typedef bool (*OpenMWPluginQueryFn)(const OpenMWPluginAPI* api, CSSEPluginInfo* outInfo);
 typedef bool (*OpenMWPluginInitFn)(const OpenMWPluginAPI* api);
 typedef void (*OpenMWPluginShutdownFn)();

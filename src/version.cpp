@@ -205,11 +205,56 @@ PROXY(GetFileVersionInfoSizeA) PROXY(GetFileVersionInfoSizeExA) PROXY(GetFileVer
 PROXY(GetFileVersionInfoW) PROXY(VerFindFileA) PROXY(VerFindFileW) PROXY(VerInstallFileA) PROXY(VerInstallFileW)
 PROXY(VerLanguageNameA) PROXY(VerLanguageNameW) PROXY(VerQueryValueA) PROXY(VerQueryValueW)
 
+static bool CheckPluginDeps(const char* csvDeps) {
+    if (!csvDeps || !*csvDeps) return true;
+    const char* p = csvDeps;
+    while (*p) {
+        while (*p == ' ' || *p == ',') ++p;
+        if (!*p) break;
+        const char* end = p;
+        while (*end && *end != ',') ++end;
+        std::string dep(p, end - p);
+        while (!dep.empty() && dep.back() == ' ') dep.pop_back();
+        if (!dep.empty()) {
+            bool found = false;
+            for (const auto& pl : g_plugs) {
+                if (pl.m && _stricmp(pl.name.c_str(), dep.c_str()) == 0) { found = true; break; }
+            }
+            if (!found) {
+                Log("[CSSE:Query] Missing required dependency: %s", dep.c_str());
+                return false;
+            }
+        }
+        p = end;
+    }
+    return true;
+}
+
 static bool LoadShd(const std::string& nm, const std::string& src, const std::string& sdir, const OpenMWPluginAPI& api, Plug& out) {
     uint64_t mt = Mtime(src); if (!mt) return false;
     char shd[MAX_PATH]; snprintf(shd, MAX_PATH, "%s\\%s.%d.hot.dll", sdir.c_str(), nm.c_str(), ++g_gen);
     if (!CopyFileA(src.c_str(), shd, FALSE)) return false;
     HMODULE m = LoadLibraryA(shd); if (!m) { DeleteFileA(shd); return false; }
+    auto qry = (OpenMWPluginQueryFn)(void*)GetProcAddress(m, "OpenMWPlugin_Query");
+    if (qry) {
+        CSSEPluginInfo info{};
+        if (!qry(&api, &info)) {
+            Log("[CSSE:Query] %s declined load during OpenMWPlugin_Query", nm.c_str());
+            FreeLibrary(m); DeleteFileA(shd); return false;
+        }
+        if (info.minSdkVersion > OPENMW_NATIVE_API_VERSION) {
+            Log("[CSSE:Query] %s requires SDK v%u (loader is v%u)", nm.c_str(), info.minSdkVersion, OPENMW_NATIVE_API_VERSION);
+            FreeLibrary(m); DeleteFileA(shd); return false;
+        }
+        if (!CheckPluginDeps(info.requiredPlugins)) {
+            FreeLibrary(m); DeleteFileA(shd); return false;
+        }
+        Log("[CSSE:Query] Verified %s v%s by %s (minSDK=%u)",
+            info.name ? info.name : nm.c_str(),
+            info.version ? info.version : "1.0",
+            info.author ? info.author : "unknown",
+            info.minSdkVersion);
+    }
     auto ini = (OpenMWPluginInitFn)(void*)GetProcAddress(m, "OpenMWPlugin_Init");
     auto sht = (OpenMWPluginShutdownFn)GetProcAddress(m, "OpenMWPlugin_Shutdown");
     if (!ini || !ini(&api)) { FreeLibrary(m); DeleteFileA(shd); return false; }
@@ -754,6 +799,56 @@ static void OnGameEventCmd(const char*, const char* pay) {
     NativeDispatchGameEvent(p[0].c_str(), src, tgt, ext, val);
 }
 
+struct CSSEConsoleEntry { std::string help; CSSEConsoleCmdCallback cb; };
+static std::map<std::string, CSSEConsoleEntry> g_consoleCmds;
+
+static bool NativeRegisterConsoleCommand(const char* cmdName, const char* helpText, CSSEConsoleCmdCallback callback) {
+    if (!cmdName || !*cmdName || !callback) return false;
+    std::string key;
+    for (const char* p = cmdName; *p; ++p) key.push_back(static_cast<char>(tolower(static_cast<unsigned char>(*p))));
+    std::lock_guard<std::mutex> lk(g_csseMtx);
+    g_consoleCmds[key] = CSSEConsoleEntry{ helpText ? helpText : "", callback };
+    return true;
+}
+
+static bool NativeExecuteConsoleCommand(const char* cmdLine, char* outReply, size_t replySize) {
+    if (outReply && replySize > 0) outReply[0] = 0;
+    if (!cmdLine || !*cmdLine) return false;
+    while (*cmdLine == ' ') ++cmdLine;
+    const char* sp = strchr(cmdLine, ' ');
+    std::string rawCmd = sp ? std::string(cmdLine, sp - cmdLine) : std::string(cmdLine);
+    const char* args = sp ? (sp + 1) : "";
+    while (*args == ' ') ++args;
+    std::string key;
+    for (char c : rawCmd) key.push_back(static_cast<char>(tolower(static_cast<unsigned char>(c))));
+    CSSEConsoleCmdCallback cb = nullptr;
+    {
+        std::lock_guard<std::mutex> lk(g_csseMtx);
+        auto it = g_consoleCmds.find(key);
+        if (it != g_consoleCmds.end()) cb = it->second.cb;
+    }
+    if (!cb) {
+        if (outReply && replySize > 0) snprintf(outReply, replySize, "ERR: unknown CSSE command '%s'", rawCmd.c_str());
+        return false;
+    }
+    cb(args, outReply, replySize);
+    return true;
+}
+
+static void BuiltinCmd_CsseVer(const char*, char* outReply, size_t replySize) {
+    snprintf(outReply, replySize, "CSSE (ChitScript Script Extender) SDK v%u | Plugins=%zu",
+             OPENMW_NATIVE_API_VERSION, NativeGetLoadedPluginCount());
+}
+
+static void BuiltinCmd_CsseHelp(const char*, char* outReply, size_t replySize) {
+    std::lock_guard<std::mutex> lk(g_csseMtx);
+    std::string list = "CSSE Commands:";
+    for (const auto& kv : g_consoleCmds) {
+        list += " " + kv.first;
+    }
+    snprintf(outReply, replySize, "%s", list.c_str());
+}
+
 struct AsyncJob { std::string taskId, fnName, arg; };
 static std::mutex g_asyncMtx;
 static std::condition_variable g_asyncCv;
@@ -856,12 +951,14 @@ static DWORD WINAPI Loader(LPVOID) {
     for (HANDLE h = FindFirstFileA((sdir + "\\*.dll").c_str(), &fd); h != INVALID_HANDLE_VALUE;) {
         do { DeleteFileA((sdir + "\\" + fd.cFileName).c_str()); } while (FindNextFileA(h, &fd)); FindClose(h); break;
     }
-        OpenMWPluginAPI api{ OPENMW_NATIVE_API_VERSION, g_base, g_sz, &Log, &Scan, &NativeHook, &NativeUnhook, &NativeReadMemory, &NativeWriteMemory, &NativeSetSharedState, &NativeRegisterCmd, &NativeUnregisterCmd, &NativeEmitLuaEvent, &NativeGetPluginConfig, &NativeSetPluginConfig, &NativeGetPluginConfigInt, &NativeSetPluginConfigInt, &NativeIncrementPluginConfigInt, &NativeGetLoadedPluginCount, &NativeGetLoadedPluginName, &NativeResolveAddress, &NativeRegisterNativeFunction, &NativeRegisterAllowedRva, &NativeInvokeRva, &NativeSubmitAsyncTask, &NativeInvokeNativeFunction, &NativeHookVTable, &NativeWriteCoSaveRecord, &NativeReadCoSaveRecord, &NativeRegisterMessageListener, &NativeSendPluginMessage, &NativeRegisterGameEventListener, &NativeDispatchGameEvent, &NativeExposeSharedInterface, &NativeQuerySharedInterface, &NativeIsPluginLoaded };
+        OpenMWPluginAPI api{ OPENMW_NATIVE_API_VERSION, g_base, g_sz, &Log, &Scan, &NativeHook, &NativeUnhook, &NativeReadMemory, &NativeWriteMemory, &NativeSetSharedState, &NativeRegisterCmd, &NativeUnregisterCmd, &NativeEmitLuaEvent, &NativeGetPluginConfig, &NativeSetPluginConfig, &NativeGetPluginConfigInt, &NativeSetPluginConfigInt, &NativeIncrementPluginConfigInt, &NativeGetLoadedPluginCount, &NativeGetLoadedPluginName, &NativeResolveAddress, &NativeRegisterNativeFunction, &NativeRegisterAllowedRva, &NativeInvokeRva, &NativeSubmitAsyncTask, &NativeInvokeNativeFunction, &NativeHookVTable, &NativeWriteCoSaveRecord, &NativeReadCoSaveRecord, &NativeRegisterMessageListener, &NativeSendPluginMessage, &NativeRegisterGameEventListener, &NativeDispatchGameEvent, &NativeExposeSharedInterface, &NativeQuerySharedInterface, &NativeIsPluginLoaded, &NativeRegisterConsoleCommand, &NativeExecuteConsoleCommand };
     NativeRegisterCmd("CALL_NATIVE", &OnCallNativeCmd);
     NativeRegisterCmd("SCAN_PATTERN", &OnScanPatternCmd);
     NativeRegisterCmd("INVOKE_RVA", &OnInvokeRvaCmd);
     NativeRegisterCmd("SUBMIT_ASYNC", &OnSubmitAsyncCmd);
     NativeRegisterCmd("GAME_EVENT", &OnGameEventCmd);
+    NativeRegisterConsoleCommand("csse_ver", "Print CSSE SDK version and plugin count", &BuiltinCmd_CsseVer);
+    NativeRegisterConsoleCommand("csse_help", "List registered CSSE console commands", &BuiltinCmd_CsseHelp);
     g_asyncWorker = std::thread(&AsyncWorkerLoop);
     for (HANDLE h = FindFirstFileA((pdir + "\\*.dll").c_str(), &fd); h != INVALID_HANDLE_VALUE;) {
         do {

@@ -43,6 +43,14 @@ public:
         return static_cast<T*>(s_api->QuerySharedInterface(name));
     }
 
+    static bool OnConsoleCommand(const char* cmdName, const char* helpText, CSSEConsoleCmdCallback cb) {
+        return (s_api && s_api->RegisterConsoleCommand) ? s_api->RegisterConsoleCommand(cmdName, helpText, cb) : false;
+    }
+
+    static bool ExecConsole(const char* cmdLine, char* outReply, size_t replySize) {
+        return (s_api && s_api->ExecuteConsoleCommand) ? s_api->ExecuteConsoleCommand(cmdLine, outReply, replySize) : false;
+    }
+
     static bool IsPluginLoaded(const char* dllName) {
         return (s_api && s_api->IsPluginLoaded) ? s_api->IsPluginLoaded(dllName) : false;
     }

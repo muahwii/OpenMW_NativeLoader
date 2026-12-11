@@ -456,6 +456,11 @@ return { interfaceName="OpenMWNative", interface=api,
         end
     end,
     onConsoleCommand=function(mode, c)
+        if type(c) == "string" and c:sub(1, 5):lower() == "csse_" and type(_G.csse) == "table" and type(_G.csse.execConsole) == "function" then
+            local rep = _G.csse.execConsole(c)
+            if rep and rep ~= "" then ui.showMessage(rep) end
+            return
+        end
         if c == "omwse_diag" then
             if api.getPluginValue("customPluginActive") == "1" then
                 api.sendPluginCommand("custom_ping", "diag_ping")

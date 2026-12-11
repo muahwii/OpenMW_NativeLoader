@@ -58,8 +58,20 @@ static void NativeStatus(const char* arg, char* outBuf, size_t bufSize) {
              calls, g_state.hitsObserved, g_state.totalDamage, arg ? arg : "");
 }
 
+extern "C" __declspec(dllexport) bool OpenMWPlugin_Query(const OpenMWPluginAPI* api, CSSEPluginInfo* outInfo) {
+    (void)api;
+    if (!outInfo) return false;
+    outInfo->infoVersion = 1;
+    outInfo->name = "$clean";
+    outInfo->author = "CSSE Developer";
+    outInfo->version = "1.0.0";
+    outInfo->minSdkVersion = 19;
+    outInfo->requiredPlugins = "";
+    return true;
+}
+
 extern "C" __declspec(dllexport) bool OpenMWPlugin_Init(const OpenMWPluginAPI* api) {
-    if (!csse::Runtime::Bind(api, 18)) return false;
+    if (!csse::Runtime::Bind(api, 19)) return false;
     api->RegisterCommandListener("$clean", OnPluginCmd);
     api->RegisterNativeFunction("${clean}_Status", NativeStatus);
     csse::Runtime::OnMessage("$clean", OnCsseMessage);

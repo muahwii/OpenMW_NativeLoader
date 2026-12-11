@@ -149,6 +149,17 @@ static bool IsVkConsumed(int vk) {
     return (g_consumedKeys[vk >> 6].load(std::memory_order_relaxed) & (1ULL << (vk & 63))) != 0;
 }
 
+static int __cdecl LuaNative_ExecConsole(void* L) {
+    size_t len = 0;
+    const char* cmdLine = g_luaToLString ? g_luaToLString(L, 1, &len) : "";
+    char reply[1024] = {};
+    if (g_api && g_api->ExecuteConsoleCommand && cmdLine) {
+        g_api->ExecuteConsoleCommand(cmdLine, reply, sizeof(reply));
+    }
+    if (g_luaPushString) g_luaPushString(L, reply);
+    return 1;
+}
+
 static int __cdecl LuaNative_IsKeyDown(void* L) {
     int vk = g_luaToNumber ? static_cast<int>(g_luaToNumber(L, 1)) : 0;
     bool down = (vk > 0 && vk < 256) ? ((GetAsyncKeyState(vk) & 0x8000) != 0) : false;
@@ -239,6 +250,7 @@ static void InjectLuaVmFunctions(void* L) {
         g_luaPushCClosure(L, &LuaNative_GetFrameMs, 0);  g_luaSetField(L, -2, "getFrameMs");
         g_luaPushCClosure(L, &LuaNative_GetLuaStats, 0); g_luaSetField(L, -2, "getLuaStats");
         g_luaPushCClosure(L, &LuaNative_Ping, 0);        g_luaSetField(L, -2, "ping");
+        g_luaPushCClosure(L, &LuaNative_ExecConsole, 0); g_luaSetField(L, -2, "execConsole");
         g_luaSetField(L, LUA_GLOBALSINDEX, "csse");
     }
     if (g_api && g_api->Log) g_api->Log("[EngineHooks:CSSE] Bound csse.* table & C globals into lua_State* 0x%p", L);
