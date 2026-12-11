@@ -1,4 +1,4 @@
-#define NOVER
+﻿#define NOVER
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <psapi.h>
@@ -1091,7 +1091,7 @@ static DWORD WINAPI Loader(LPVOID) {
         MoveFileA(g_crashLogPath.c_str(), prevLog.c_str());
         if (lastFault[0]) NativeSetSharedState("prevCrashInfo", lastFault);
     }
-    MODULEINFO mi0{}; if (GetModuleInformation(GetCurrentProcess(), GetModuleHandleA(nullptr), &mi0, sizeof(mi0)) && mi0.SizeOfImage < 8388608) return 0; AddVectoredExceptionHandler(1, NativeVehHandler); static HANDLE s_logMtx = CreateMutexA(nullptr, FALSE, "Local\\OpenMW_NativeLoader_LogMtx"); bool isFirst = (GetLastError() != ERROR_ALREADY_EXISTS); g_log = _fsopen((dir + "\\OpenMW_NativeLoader.log").c_str(), isFirst ? "w" : "a", _SH_DENYNO);
+    MODULEINFO mi0{}; if (GetModuleInformation(GetCurrentProcess(), GetModuleHandleA(nullptr), &mi0, sizeof(mi0)) && mi0.SizeOfImage < 8388608) return 0; AddVectoredExceptionHandler(1, NativeVehHandler); static HANDLE s_logMtx = CreateMutexA(nullptr, FALSE, "Local\\OpenMW_NativeLoader_LogMtx"); (void)s_logMtx; bool isFirst = (GetLastError() != ERROR_ALREADY_EXISTS); g_log = _fsopen((dir + "\\OpenMW_NativeLoader.log").c_str(), isFirst ? "w" : "a", _SH_DENYNO);
     MODULEINFO mi{};
     if (GetModuleInformation(GetCurrentProcess(), GetModuleHandleA(nullptr), &mi, sizeof(mi))) { g_base = (uintptr_t)mi.lpBaseOfDll; g_sz = mi.SizeOfImage; }
     Log("=== OpenMW Native Plugin Loader v0.3-wip (Hot-Reload) ===");
@@ -1110,6 +1110,16 @@ static DWORD WINAPI Loader(LPVOID) {
     NativeRegisterCmd("GAME_EVENT", &OnGameEventCmd);
     NativeRegisterCmd("PLAYER_SNAP", &OnPlayerSnapCmd);
     NativeRegisterCmd("DRAIN_TASKS", &OnDrainTasksCmd);
+    NativeRegisterCmd("reload_all", [](const char*, const char*) {
+        char ex[MAX_PATH]; GetModuleFileNameA(nullptr, ex, MAX_PATH);
+        std::string p(ex); p = p.substr(0, p.find_last_of("\\/")) + "\\OpenMW_Plugins\\reload.flag";
+        if (FILE* fp = fopen(p.c_str(), "wb")) { fwrite("1", 1, 1, fp); fclose(fp); }
+    });
+    NativeRegisterCmd("csse_console", [](const char*, const char* pay) {
+        char out[1024]{};
+        if (pay && NativeExecuteConsoleCommand(pay, out, sizeof(out))) NativeSetSharedState("csse.console_out", out);
+        else NativeSetSharedState("csse.console_out", "(unknown csse console command)");
+    });
     NativeRegisterConsoleCommand("csse_ver", "Print CSSE SDK version and plugin count", &BuiltinCmd_CsseVer);
     NativeRegisterConsoleCommand("csse_help", "List registered CSSE console commands", &BuiltinCmd_CsseHelp);
     g_asyncWorker = std::thread(&AsyncWorkerLoop);

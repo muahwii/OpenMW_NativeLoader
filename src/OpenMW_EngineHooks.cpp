@@ -1,4 +1,4 @@
-#include <windows.h>
+﻿#include <windows.h>
 #include <GL/gl.h>
 #include <mmsystem.h>
 #include <MinHook.h>
@@ -26,6 +26,9 @@ using LuaToNumberFn = double(__cdecl*)(void* L, int idx);
 using LuaToBooleanFn = int(__cdecl*)(void* L, int idx);
 using LuaCreateTableFn = void(__cdecl*)(void* L, int narr, int nrec);
 using LuaSetTopFn = void(__cdecl*)(void* L, int idx);
+using LuaGetFenvFn = void(__cdecl*)(void* L, int idx);
+using LuaGetFieldFn = void(__cdecl*)(void* L, int idx, const char* k);
+using LuaTypeFn = int(__cdecl*)(void* L, int idx);
 
 static SdlSwapWindowFn g_origSdlSwap = nullptr;
 static WglSwapBuffersFn g_origWglSwap = nullptr;
@@ -40,6 +43,9 @@ static LuaToNumberFn g_luaToNumber = nullptr;
 static LuaToBooleanFn g_luaToBoolean = nullptr;
 static LuaCreateTableFn g_luaCreateTable = nullptr;
 static LuaSetTopFn g_luaSetTop = nullptr;
+static LuaGetFenvFn g_luaGetFenv = nullptr;
+static LuaGetFieldFn g_luaGetField = nullptr;
+static LuaTypeFn g_luaType = nullptr;
 static HWND g_gameHwnd = nullptr;
 static WNDPROC g_origWndProc = nullptr;
 static std::atomic<uint64_t> g_consumedKeys[4] = {};
@@ -259,6 +265,16 @@ static void InjectLuaVmFunctions(void* L) {
 static int __cdecl Detour_LuaPcall(void* L, int nargs, int nresults, int errfunc) {
     g_luaPcalls.fetch_add(1, std::memory_order_relaxed);
     InjectLuaVmFunctions(L);
+    if (L && g_luaGetFenv && g_luaGetField && g_luaType && g_luaSetField && g_luaSetTop) {
+        g_luaGetFenv(L, -(nargs + 1));
+        if (g_luaType(L, -1) == 5) {
+            g_luaGetField(L, -1, "csse");
+            int t = g_luaType(L, -1);
+            g_luaSetTop(L, -2);
+            if (t == 0) { g_luaGetField(L, -10002, "csse"); g_luaSetField(L, -2, "csse"); }
+        }
+        g_luaSetTop(L, -2);
+    }
     return g_origLuaPcall ? g_origLuaPcall(L, nargs, nresults, errfunc) : 0;
 }
 
@@ -345,6 +361,9 @@ extern "C" __declspec(dllexport) bool OpenMWPlugin_Init(const OpenMWPluginAPI* a
         g_luaToBoolean    = (LuaToBooleanFn)(void*)GetProcAddress(hLua, "lua_toboolean");
         g_luaCreateTable  = (LuaCreateTableFn)(void*)GetProcAddress(hLua, "lua_createtable");
         g_luaSetTop       = (LuaSetTopFn)(void*)GetProcAddress(hLua, "lua_settop");
+        g_luaGetFenv      = (LuaGetFenvFn)(void*)GetProcAddress(hLua, "lua_getfenv");
+        g_luaGetField     = (LuaGetFieldFn)(void*)GetProcAddress(hLua, "lua_getfield");
+        g_luaType         = (LuaTypeFn)(void*)GetProcAddress(hLua, "lua_type");
         g_luaSetField     = (LuaSetFieldFn)(void*)GetProcAddress(hLua, "lua_setfield");
         g_luaPushNumber   = (LuaPushNumberFn)(void*)GetProcAddress(hLua, "lua_pushnumber");
         g_luaPushString   = (LuaPushStringFn)(void*)GetProcAddress(hLua, "lua_pushstring");

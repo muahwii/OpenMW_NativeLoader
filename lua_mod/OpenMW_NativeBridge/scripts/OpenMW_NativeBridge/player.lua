@@ -1,3 +1,4 @@
+﻿print("[CSSE:Live] NativeBridge player.lua executing | _G.csse=" .. tostring(type(_G.csse)) .. " | getVersion=" .. tostring(type(_G.csse) == "table" and type(_G.csse.getVersion) or "nil"))
 local vfs = require('openmw.vfs')
 local function cmd(c) print("__OMWSE__:" .. c) end
 local function st()
@@ -305,6 +306,9 @@ return { interfaceName="OpenMWNative", interface=api,
         end
     },
     engineHandlers={
+    onLoad=function() if type(_G.csse)=='table' and type(_G.csse.getVersion)=='function' then local v=_G.csse.getVersion(); local rep=type(_G.csse.execConsole)=='function' and _G.csse.execConsole('csse_ver') or ''; print(string.format('[CSSE:Live] onLoad C-VM SDK=%s | %s', tostring(v), tostring(rep))) end end,
+    onLoad=function() if type(_G.csse)=='table' and type(_G.csse.getVersion)=='function' then local v=_G.csse.getVersion(); local rep=type(_G.csse.execConsole)=='function' and _G.csse.execConsole('csse_ver') or ''; print(string.format('[CSSE:Live] onLoad C-VM SDK=%s | %s', tostring(v), tostring(rep))) end end,
+    onLoad=function() if type(_G.csse)=='table' and type(_G.csse.getVersion)=='function' then local v=_G.csse.getVersion(); local rep=type(_G.csse.execConsole)=='function' and _G.csse.execConsole('csse_ver') or ''; print(string.format('[CSSE:Live] onLoad C-VM SDK=%s | %s', tostring(v), tostring(rep))) end end,
     onInit=function()
         cmd("SYNC")
         if type(_G.csse) == "table" and type(_G.csse.getVersion) == "function" then
