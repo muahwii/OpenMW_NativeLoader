@@ -269,7 +269,7 @@ static bool CheckPluginDeps(const char* csvDeps) {
 
 static bool LoadShd(const std::string& nm, const std::string& src, const std::string& sdir, const OpenMWPluginAPI& api, Plug& out) {
     uint64_t mt = Mtime(src); if (!mt) return false;
-    char shd[MAX_PATH]; snprintf(shd, MAX_PATH, "%s\\%s.%d.hot.dll", sdir.c_str(), nm.c_str(), ++g_gen);
+    char shd[MAX_PATH]; snprintf(shd, MAX_PATH, "%s\\%s.%lu.%d.hot.dll", sdir.c_str(), nm.c_str(), GetCurrentProcessId(), ++g_gen);
     if (!VerifyDllImportsPresent(src)) return false;
     if (!CopyFileA(src.c_str(), shd, FALSE)) return false;
     HMODULE m = LoadLibraryA(shd); if (!m) { Log("[CSSE:Load] LoadLibraryA failed for %s (Win32 err=%lu)", nm.c_str(), GetLastError()); DeleteFileA(shd); return false; }
@@ -1091,7 +1091,7 @@ static DWORD WINAPI Loader(LPVOID) {
         MoveFileA(g_crashLogPath.c_str(), prevLog.c_str());
         if (lastFault[0]) NativeSetSharedState("prevCrashInfo", lastFault);
     }
-    MODULEINFO mi0{}; if (GetModuleInformation(GetCurrentProcess(), GetModuleHandleA(nullptr), &mi0, sizeof(mi0)) && mi0.SizeOfImage < 8388608) return 0; AddVectoredExceptionHandler(1, NativeVehHandler); g_log = _fsopen((dir + "\\OpenMW_NativeLoader.log").c_str(), "w", _SH_DENYNO);
+    MODULEINFO mi0{}; if (GetModuleInformation(GetCurrentProcess(), GetModuleHandleA(nullptr), &mi0, sizeof(mi0)) && mi0.SizeOfImage < 8388608) return 0; AddVectoredExceptionHandler(1, NativeVehHandler); HANDLE hInitMtx = CreateMutexA(nullptr, FALSE, "Local\\OpenMW_NativeLoader_LogMtx"); bool isFirst = (GetLastError() != ERROR_ALREADY_EXISTS); g_log = _fsopen((dir + "\\OpenMW_NativeLoader.log").c_str(), isFirst ? "w" : "a", _SH_DENYNO); if (hInitMtx) CloseHandle(hInitMtx);
     MODULEINFO mi{};
     if (GetModuleInformation(GetCurrentProcess(), GetModuleHandleA(nullptr), &mi, sizeof(mi))) { g_base = (uintptr_t)mi.lpBaseOfDll; g_sz = mi.SizeOfImage; }
     Log("=== OpenMW Native Plugin Loader v0.3-wip (Hot-Reload) ===");
