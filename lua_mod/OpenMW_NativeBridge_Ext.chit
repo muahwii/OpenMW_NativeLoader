@@ -1,4 +1,4 @@
-mod "OpenMW_NativeBridge_Ext" version "2.16.0"
+mod "OpenMW_NativeBridge_Ext" version "2.17.0"
 import math, entity, combat, world, native, ui
 
 cpp_native bridge_telemetry_hash(double fps):
@@ -8,6 +8,7 @@ cpp_native bridge_telemetry_hash(double fps):
     return std::string(buf);
 
 state hud_visible = false
+state fps_capped = false
 
 on key("F8"):
     if hud_visible:
@@ -19,9 +20,24 @@ on key("F8"):
         hud_visible = true
         say "NativeLoader HUD enabled (F8)"
 
+on key("F9"):
+    if fps_capped:
+        fps_capped = false
+        native.send("SetTargetFps", "0")
+        say "Native FPS Cap: Uncapped"
+    else:
+        fps_capped = true
+        native.send("SetTargetFps", "60")
+        say "Native FPS Cap: 60 FPS"
+
 every 0.25s:
     if hud_visible:
         fps = native.fps()
+        ms = math.round(1000.0 / math.max(fps, 1.0), 2)
+        raw_lua:
+            if _OpenMWNative_GetFrameMs then
+                ms = math.floor(_OpenMWNative_GetFrameMs() * 100 + 0.5) / 100
+            end
         sig = cpp.bridge_telemetry_hash(fps)
-        ui.text("nl_fps", 18, 18, "OpenMW NativeLoader v2.16 | {fps} FPS")
+        ui.text("nl_fps", 18, 18, "OpenMW NativeLoader v2.17 | {fps} FPS ({ms} ms)")
         ui.text("nl_hash", 18, 38, "Engine Sig: 0x{sig} | Cell: {world.cell_name()}")

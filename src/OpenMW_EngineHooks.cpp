@@ -35,19 +35,35 @@ static thread_local bool t_inHook = false;
 static std::mutex g_luaMtx;
 static std::unordered_set<void*> g_injectedStates;
 static std::atomic<void*> g_fastStates[4] = {};
+static std::atomic<uint32_t> g_stateCount{0};
+static std::atomic<uint64_t> g_luaPcalls{0};
 static LARGE_INTEGER g_freq{}, g_lastTick{};
 static std::atomic<uint64_t> g_frames{0};
 static std::atomic<int> g_targetFps{0};
 static std::atomic<double> g_lastFps{60.0};
+static std::atomic<double> g_lastFrameMs{16.67};
 static std::atomic<bool> g_hudVisible{true};
 static HANDLE g_hMap = nullptr, g_hBridge = nullptr;
 static char* g_pMap = nullptr;
 static const char* g_pBridge = nullptr;
-static int g_lastOvTog = -1;
 
 static int __cdecl LuaNative_GetFps(void* L) {
     if (g_luaPushNumber) g_luaPushNumber(L, g_lastFps.load(std::memory_order_relaxed));
     return 1;
+}
+
+static int __cdecl LuaNative_GetFrameMs(void* L) {
+    if (g_luaPushNumber) g_luaPushNumber(L, g_lastFrameMs.load(std::memory_order_relaxed));
+    return 1;
+}
+
+static int __cdecl LuaNative_GetLuaStats(void* L) {
+    if (g_luaPushNumber) {
+        g_luaPushNumber(L, static_cast<double>(g_luaPcalls.load(std::memory_order_relaxed)));
+        g_luaPushNumber(L, static_cast<double>(g_stateCount.load(std::memory_order_relaxed)));
+        return 2;
+    }
+    return 0;
 }
 
 static int __cdecl LuaNative_Ping(void* L) {
@@ -58,6 +74,16 @@ static int __cdecl LuaNative_Ping(void* L) {
     return 1;
 }
 
+static void OnSetTargetFpsCmd(const char* channel, const char* payload) {
+    (void)channel;
+    if (!payload) return;
+    int cap = std::atoi(payload);
+    if (cap < 0) cap = 0;
+    if (cap > 1000) cap = 1000;
+    g_targetFps.store(cap, std::memory_order_relaxed);
+    if (g_api && g_api->Log) g_api->Log("[EngineHooks] Target FPS cap set to %d", cap);
+}
+
 static void InjectLuaVmFunctions(void* L) {
     if (!L || !g_luaPushCClosure || !g_luaSetField) return;
     for (int i = 0; i < 4; ++i) {
@@ -66,21 +92,26 @@ static void InjectLuaVmFunctions(void* L) {
     {
         std::lock_guard<std::mutex> lk(g_luaMtx);
         if (!g_injectedStates.insert(L).second) return;
+        g_stateCount.store(static_cast<uint32_t>(g_injectedStates.size()), std::memory_order_relaxed);
         for (int i = 0; i < 4; ++i) {
             void* expected = nullptr;
             if (g_fastStates[i].compare_exchange_strong(expected, L, std::memory_order_release)) break;
         }
     }
     constexpr int LUA_GLOBALSINDEX = -10002;
-    g_luaPushCClosure(L, &LuaNative_GetFps, 0); g_luaSetField(L, LUA_GLOBALSINDEX, "_OpenMWNative_GetFps");
-    g_luaPushCClosure(L, &LuaNative_Ping, 0);   g_luaSetField(L, LUA_GLOBALSINDEX, "_OpenMWNative_Ping");
-    if (g_api && g_api->Log) g_api->Log("[EngineHooks:LuaVM] Bound C globals into lua_State* 0x%p", L);
+    g_luaPushCClosure(L, &LuaNative_GetFps, 0);      g_luaSetField(L, LUA_GLOBALSINDEX, "_OpenMWNative_GetFps");
+    g_luaPushCClosure(L, &LuaNative_GetFrameMs, 0);  g_luaSetField(L, LUA_GLOBALSINDEX, "_OpenMWNative_GetFrameMs");
+    g_luaPushCClosure(L, &LuaNative_GetLuaStats, 0); g_luaSetField(L, LUA_GLOBALSINDEX, "_OpenMWNative_GetLuaStats");
+    g_luaPushCClosure(L, &LuaNative_Ping, 0);        g_luaSetField(L, LUA_GLOBALSINDEX, "_OpenMWNative_Ping");
+    if (g_api && g_api->Log) g_api->Log("[EngineHooks:LuaVM] Bound 4 C globals into lua_State* 0x%p", L);
 }
 
 static int __cdecl Detour_LuaPcall(void* L, int nargs, int nresults, int errfunc) {
+    g_luaPcalls.fetch_add(1, std::memory_order_relaxed);
     InjectLuaVmFunctions(L);
     return g_origLuaPcall ? g_origLuaPcall(L, nargs, nresults, errfunc) : 0;
 }
+
 static void OnFramePreSwap() {
     if (t_inHook) return;
     t_inHook = true;
@@ -88,22 +119,6 @@ static void OnFramePreSwap() {
     bool f7Down = (GetAsyncKeyState(VK_F7) & 0x8000) != 0;
     if (f7Down && !wasF7) g_hudVisible.store(!g_hudVisible.load(std::memory_order_relaxed), std::memory_order_relaxed);
     wasF7 = f7Down;
-
-    if (!g_pBridge) {
-        if (!g_hBridge) g_hBridge = OpenFileMappingA(FILE_MAP_READ, FALSE, "Local\\OpenMW_NativeBridge");
-        if (g_hBridge) g_pBridge = (const char*)MapViewOfFile(g_hBridge, FILE_MAP_READ, 0, 0, 4096);
-    }
-    if (g_pBridge) {
-        if (const char* s = strstr(g_pBridge, "targetFps=")) {
-            int tf = atoi(s + 10);
-            if (tf >= 0 && tf <= 500) g_targetFps.store(tf, std::memory_order_relaxed);
-        }
-        if (const char* s = strstr(g_pBridge, "ovToggle=")) {
-            int t = atoi(s + 9);
-            if (g_lastOvTog != -1 && t != g_lastOvTog) g_hudVisible.store(!g_hudVisible.load(std::memory_order_relaxed), std::memory_order_relaxed);
-            g_lastOvTog = t;
-        }
-    }
 
     int cap = g_targetFps.load(std::memory_order_relaxed);
     LARGE_INTEGER now{};
@@ -119,10 +134,28 @@ static void OnFramePreSwap() {
     QueryPerformanceCounter(&now);
     uint64_t f = g_frames.fetch_add(1, std::memory_order_relaxed) + 1;
     double fps = g_lastFps.load(std::memory_order_relaxed);
+    double dtMs = g_lastFrameMs.load(std::memory_order_relaxed);
     if (g_lastTick.QuadPart > 0 && g_freq.QuadPart > 0) {
-        double dtMs = (double)(now.QuadPart - g_lastTick.QuadPart) * 1000.0 / (double)g_freq.QuadPart;
-        if (dtMs > 0.01) { fps = 1000.0 / dtMs; g_lastFps.store(fps, std::memory_order_relaxed); }
-        if (g_pMap && (f % 4 == 0)) snprintf(g_pMap, 512, "frames=%llu\nframeMs=%.2f\nrealFps=%.1f\ntargetFps=%d\n", (unsigned long long)f, dtMs, fps, cap);
+        dtMs = (double)(now.QuadPart - g_lastTick.QuadPart) * 1000.0 / (double)g_freq.QuadPart;
+        if (dtMs > 0.01) {
+            fps = 1000.0 / dtMs;
+            g_lastFps.store(fps, std::memory_order_relaxed);
+            g_lastFrameMs.store(dtMs, std::memory_order_relaxed);
+        }
+        if (g_pMap && (f % 4 == 0)) {
+            snprintf(g_pMap, 512, "frames=%llu\nframeMs=%.2f\nrealFps=%.1f\ntargetFps=%d\n", (unsigned long long)f, dtMs, fps, cap);
+        }
+        if (g_api && g_api->SetSharedState && (f % 16 == 0)) {
+            char bFps[32], bMs[32], bCalls[32], bStates[16];
+            snprintf(bFps, sizeof(bFps), "%.1f", fps);
+            snprintf(bMs, sizeof(bMs), "%.2f", dtMs);
+            snprintf(bCalls, sizeof(bCalls), "%llu", (unsigned long long)g_luaPcalls.load(std::memory_order_relaxed));
+            snprintf(bStates, sizeof(bStates), "%u", g_stateCount.load(std::memory_order_relaxed));
+            g_api->SetSharedState("hook.fps", bFps);
+            g_api->SetSharedState("hook.frametime_ms", bMs);
+            g_api->SetSharedState("hook.lua_pcalls", bCalls);
+            g_api->SetSharedState("hook.lua_states", bStates);
+        }
     }
     g_lastTick = now;
     t_inHook = false;
@@ -133,6 +166,9 @@ static BOOL WINAPI Detour_WglSwapBuffers(HDC hdc) { if (!g_tSdlSwap) OnFramePreS
 
 extern "C" __declspec(dllexport) bool OpenMWPlugin_Init(const OpenMWPluginAPI* api) {
     g_api = api; timeBeginPeriod(1); QueryPerformanceFrequency(&g_freq);
+    if (g_api && g_api->RegisterCommandListener) {
+        g_api->RegisterCommandListener("SetTargetFps", &OnSetTargetFpsCmd);
+    }
     g_hMap = CreateFileMappingA(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, 512, "Local\\OpenMW_EngineFrame");
     if (g_hMap) g_pMap = (char*)MapViewOfFile(g_hMap, FILE_MAP_ALL_ACCESS, 0, 0, 512);
     MH_STATUS st = MH_Initialize();
@@ -167,13 +203,16 @@ extern "C" __declspec(dllexport) bool OpenMWPlugin_Init(const OpenMWPluginAPI* a
 }
 
 extern "C" __declspec(dllexport) void OpenMWPlugin_Shutdown() {
-    if (g_tSdlSwap) { MH_DisableHook(g_tSdlSwap); MH_RemoveHook(g_tSdlSwap); g_tSdlSwap = nullptr; }
-    if (g_tWglSwap) { MH_DisableHook(g_tWglSwap); MH_RemoveHook(g_tWglSwap); g_tWglSwap = nullptr; }
-    if (g_tLuaPcall) { MH_DisableHook(g_tLuaPcall); MH_RemoveHook(g_tLuaPcall); g_tLuaPcall = nullptr; }
-    MH_Uninitialize();
-    if (g_pBridge) { UnmapViewOfFile(g_pBridge); g_pBridge = nullptr; }
-    if (g_pMap) { UnmapViewOfFile(g_pMap); g_pMap = nullptr; }
-    if (g_hBridge) { CloseHandle(g_hBridge); g_hBridge = nullptr; }
-    if (g_hMap) { CloseHandle(g_hMap); g_hMap = nullptr; }
-    timeEndPeriod(1);
+if (g_api && g_api->UnregisterCommandListener) {
+g_api->UnregisterCommandListener("SetTargetFps");
+}
+if (g_tSdlSwap) { MH_DisableHook(g_tSdlSwap); MH_RemoveHook(g_tSdlSwap); g_tSdlSwap = nullptr; }
+if (g_tWglSwap) { MH_DisableHook(g_tWglSwap); MH_RemoveHook(g_tWglSwap); g_tWglSwap = nullptr; }
+if (g_tLuaPcall) { MH_DisableHook(g_tLuaPcall); MH_RemoveHook(g_tLuaPcall); g_tLuaPcall = nullptr; }
+MH_Uninitialize();
+if (g_pBridge) { UnmapViewOfFile(g_pBridge); g_pBridge = nullptr; }
+if (g_pMap) { UnmapViewOfFile(g_pMap); g_pMap = nullptr; }
+if (g_hBridge) { CloseHandle(g_hBridge); g_hBridge = nullptr; }
+if (g_hMap) { CloseHandle(g_hMap); g_hMap = nullptr; }
+timeEndPeriod(1);
 }
