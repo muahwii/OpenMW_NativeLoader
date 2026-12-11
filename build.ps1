@@ -61,13 +61,19 @@ if ($Package) {
     Write-Host "Packaged dist\OpenMW_NativeLoader-win64.zip"
 }
 if ($Deploy) {
-    foreach ($root in @("C:\OpenMW 0.51.0", "C:\Morrowind Remastered\mods\OpenMW\OpenMW")) {
+    foreach ($root in @("C:\OpenMW 0.51.0")) {
         if (Test-Path $root) {
             New-Item -ItemType Directory -Path "$root\OpenMW_Plugins" -Force | Out-Null
             Copy-Item dist\version.dll, dist\OpenMW_NativeMonitor.exe "$root\" -Force
             Copy-Item dist\OpenMW_LuaBridge.dll, dist\OpenMW_Overlay.dll, dist\OpenMW_PhysicsEngine.dll, dist\OpenMW_MemoryLab.dll, dist\OpenMW_EngineHooks.dll, dist\examples\CustomPluginTemplate.dll "$root\OpenMW_Plugins\" -Force
-            Write-Host "Deployed to $root"
+            Write-Host "Deployed native binaries to $root"
         }
+    }
+    $mo2Bridge = "C:\Morrowind Remastered\mods\OpenMW_NativeBridge"
+    if (Test-Path "C:\Morrowind Remastered\mods") {
+        New-Item -ItemType Directory -Path $mo2Bridge -Force | Out-Null
+        Copy-Item "lua_mod\OpenMW_NativeBridge\*" $mo2Bridge -Recurse -Force
+        Write-Host "Deployed OpenMW_NativeBridge Lua mod to $mo2Bridge"
     }
 }
 Write-Host "Built all targets cleanly into dist\!"
