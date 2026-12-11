@@ -231,7 +231,7 @@ static bool VerifyDllImportsPresent(const std::string& dllPath) {
         if (nameOff < 0) continue;
         fseek(f, nameOff, SEEK_SET);
         char modName[128]{}; fread(modName, 1, sizeof(modName) - 1, f);
-        if (_strnicmp(modName, "api-ms-win-", 11) == 0 || _strnicmp(modName, "ext-ms-", 7) == 0) continue; HMODULE hm = LoadLibraryExA(modName, nullptr, LOAD_LIBRARY_AS_DATAFILE);
+        if (_strnicmp(modName, "api-ms-win-", 11) == 0 || _strnicmp(modName, "ext-ms-", 7) == 0) continue; if (_strnicmp(modName, "api-ms-win-", 11) == 0 || _strnicmp(modName, "ext-ms-", 7) == 0) continue; HMODULE hm = LoadLibraryExA(modName, nullptr, LOAD_LIBRARY_AS_DATAFILE);
         if (!hm) { Log("[CSSE:Compat] %s requires missing DLL: %s", dllPath.c_str(), modName); fclose(f); return false; }
         FreeLibrary(hm);
     }
