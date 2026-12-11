@@ -9,3 +9,5 @@ dist/**
 *.esp
 
 __pycache__/
+lua_mod/OpenMW_NativeBridge/native_state.txt
+lua_mod/OpenMW_NativeBridge/native_cmd.txt
