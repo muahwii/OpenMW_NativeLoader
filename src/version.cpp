@@ -445,14 +445,8 @@ static void WriteRealtimeCrashReport(const char* kind, DWORD code, uintptr_t rip
             }
             fflush(cf); fclose(cf);
         }
-        if (!g_crashReported.exchange(true)) {
-            STARTUPINFOA si{}; si.cb = sizeof(si); PROCESS_INFORMATION pi{};
-            std::string cmd = "notepad.exe \"" + g_crashLogPath + "\"";
-            if (CreateProcessA(nullptr, const_cast<char*>(cmd.c_str()), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) {
-                CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
-            }
         }
-    }
+}
 }
 static LONG CALLBACK NativeVehHandler(PEXCEPTION_POINTERS ep) {
     if (!ep || !ep->ExceptionRecord || !ep->ContextRecord) return EXCEPTION_CONTINUE_SEARCH;
