@@ -551,15 +551,32 @@ static bool NativeInvokeNativeFunction(const char* funcName, const char* arg, ch
     return true;
 }
 
+static bool IsReadableAddress(const void* ptr, size_t bytes) {
+    if (!ptr || bytes == 0) return false;
+    MEMORY_BASIC_INFORMATION mbi{};
+    if (VirtualQuery(ptr, &mbi, sizeof(mbi)) != sizeof(mbi)) return false;
+    if (mbi.State != MEM_COMMIT) return false;
+    DWORD prot = mbi.Protect & 0xFF;
+    bool readable = (prot == PAGE_READONLY || prot == PAGE_READWRITE ||
+                     prot == PAGE_EXECUTE_READ || prot == PAGE_EXECUTE_READWRITE ||
+                     prot == PAGE_WRITECOPY || prot == PAGE_EXECUTE_WRITECOPY);
+    if (!readable || (mbi.Protect & (PAGE_GUARD | PAGE_NOACCESS))) return false;
+    uintptr_t start = reinterpret_cast<uintptr_t>(ptr);
+    uintptr_t end = reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
+    return (start + bytes) <= end;
+}
+
 static bool NativeHookVTable(void** vtable, size_t slotIndex, void* detourFn, void** outOrigFn) {
     if (!vtable || !detourFn || slotIndex > 1024) return false;
+    void** slotAddr = &vtable[slotIndex];
+    if (!IsReadableAddress(slotAddr, sizeof(void*))) return false;
     DWORD oldProt = 0;
-    if (!VirtualProtect(&vtable[slotIndex], sizeof(void*), PAGE_EXECUTE_READWRITE, &oldProt)) return false;
-    if (outOrigFn) *outOrigFn = vtable[slotIndex];
-    vtable[slotIndex] = detourFn;
+    if (!VirtualProtect(slotAddr, sizeof(void*), PAGE_EXECUTE_READWRITE, &oldProt)) return false;
+    if (outOrigFn) *outOrigFn = *slotAddr;
+    *slotAddr = detourFn;
     DWORD tmp = 0;
-    VirtualProtect(&vtable[slotIndex], sizeof(void*), oldProt, &tmp);
-    FlushInstructionCache(GetCurrentProcess(), &vtable[slotIndex], sizeof(void*));
+    VirtualProtect(slotAddr, sizeof(void*), oldProt, &tmp);
+    FlushInstructionCache(GetCurrentProcess(), slotAddr, sizeof(void*));
     return true;
 }
 
@@ -571,7 +588,15 @@ static std::string GetHostDir() {
     return (sl != std::string::npos) ? s.substr(0, sl) : ".";
 }
 
-
+static bool IsValidFourCC(const char* fourcc) {
+    if (!fourcc) return false;
+    for (int i = 0; i < 4; ++i) {
+        char c = fourcc[i];
+        bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_';
+        if (!ok) return false;
+    }
+    return fourcc[4] == '\0';
+}
 
 static std::string SanitizeSaveSlot(const char* slot) {
     std::string out;
@@ -585,23 +610,29 @@ static std::string SanitizeSaveSlot(const char* slot) {
 }
 
 static bool NativeWriteCoSaveRecord(const char* saveSlot, const char* fourcc, const void* data, size_t len) {
-    if (!fourcc || strlen(fourcc) < 4 || (!data && len > 0) || len > (1024 * 1024)) return false;
+    if (!IsValidFourCC(fourcc) || (!data && len > 0) || len > (1024 * 1024)) return false;
     std::string dir = GetHostDir() + "\\OpenMW_Plugins\\cosaves";
     CreateDirectoryA((GetHostDir() + "\\OpenMW_Plugins").c_str(), nullptr);
     CreateDirectoryA(dir.c_str(), nullptr);
-    std::string path = dir + "\\" + SanitizeSaveSlot(saveSlot) + "_" + std::string(fourcc, 4) + ".chitcosave";
-    FILE* f = fopen(path.c_str(), "wb");
+    std::string finalPath = dir + "\\" + SanitizeSaveSlot(saveSlot) + "_" + std::string(fourcc, 4) + ".chitcosave";
+    std::string tmpPath = finalPath + ".tmp";
+    FILE* f = fopen(tmpPath.c_str(), "wb");
     if (!f) return false;
     const char magic[8] = {'C','H','I','T','C','S','V','1'};
     uint32_t sz = static_cast<uint32_t>(len);
     bool ok = (fwrite(magic, 1, 8, f) == 8) && (fwrite(fourcc, 1, 4, f) == 4) &&
               (fwrite(&sz, sizeof(sz), 1, f) == 1) && (len == 0 || fwrite(data, 1, len, f) == len);
     fclose(f);
-    return ok;
+    if (!ok) { DeleteFileA(tmpPath.c_str()); return false; }
+    if (!MoveFileExA(tmpPath.c_str(), finalPath.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+        DeleteFileA(tmpPath.c_str());
+        return false;
+    }
+    return true;
 }
 
 static size_t NativeReadCoSaveRecord(const char* saveSlot, const char* fourcc, void* outBuf, size_t bufSize) {
-    if (!fourcc || strlen(fourcc) < 4) return 0;
+    if (!IsValidFourCC(fourcc)) return 0;
     std::string path = GetHostDir() + "\\OpenMW_Plugins\\cosaves\\" + SanitizeSaveSlot(saveSlot) + "_" + std::string(fourcc, 4) + ".chitcosave";
     FILE* f = fopen(path.c_str(), "rb");
     if (!f) return 0;

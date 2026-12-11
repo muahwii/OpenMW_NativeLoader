@@ -211,3 +211,10 @@ Generate and compile a new SDK v14 C++20 plugin in one command:
 ### Direct Lua VM Injected C Functions (v2.21.0)
 - `I.OpenMWNative.getDirectFps()` -> `number`: Calls injected `_OpenMWNative_GetFps()` directly in OpenMW's `lua_State*` with zero file/shared-memory round-trips (falls back to `getRealFps()`).
 - `I.OpenMWNative.pingDirectC(msg)` -> `string`: Calls injected `_OpenMWNative_Ping(msg)` directly in C and returns `"pong_from_native_c"` immediately.
+
+
+## SDK v17 CSSE Synchronous C-VM Bridge, VTable Hook & Co-Save Persistence (v2.21.0)
+- **InvokeNativeFunction(funcName, arg, outBuf, bufSize)**: Synchronously invokes a registered C++20 plugin function (`RegisterNativeFunction`) with bounded buffer output (`OpenMWPluginAPI` SDK v17, 32 C++ API fields).
+- **HookVTable(vtable, slotIndex, detourFn, outOrigFn)**: Safely patches an x64 C++ virtual method table slot after `VirtualQuery` readability validation and `VirtualProtect` page-permission restoration.
+- **WriteCoSaveRecord(saveSlot, fourcc, data, len) / ReadCoSaveRecord(saveSlot, fourcc, outBuf, bufSize)**: Atomic CSSE-style binary co-save persistence (`OpenMW_Plugins\cosaves\<slot>_<fourcc>.chitcosave`, magic `CHITCSV1`) with FourCC validation and temp-file swap (`MoveFileExA`).
+- **Direct LuaJIT C-VM CSSE Globals (`_OpenMWNative_GetVersion`, `_OpenMWNative_Call`, `_OpenMWNative_Resolve`, `_OpenMWNative_WriteCoSave`, `_OpenMWNative_ReadCoSave`)**: Injected directly into OpenMW's `lua_State*` by `OpenMW_EngineHooks.dll` for zero-IPC-latency C++ calls and per-save persistence.

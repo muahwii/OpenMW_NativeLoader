@@ -28,7 +28,35 @@ if (Test-Path "examples\CustomPluginTemplate.cpp") {
 }
 Get-ChildItem dist -Recurse -Include *.dll,*.exe | ForEach-Object { $h=(Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(); "$h  $($_.Name) ($($_.Length) B)" } | Tee-Object -FilePath dist\SHA256SUMS.txt
 if ($Test) {
-    $abiSrc = "#include <cstddef>`n#include `"openmw_native_api.h`"`nstatic_assert(OPENMW_NATIVE_API_VERSION == 17, `"Expected SDK v17`");`nstatic_assert(offsetof(OpenMWPluginAPI, SubmitAsyncTask) > offsetof(OpenMWPluginAPI, InvokeRva), `"ABI layout`");`nint main() { OpenMWPluginAPI api{}; api.apiVersion = OPENMW_NATIVE_API_VERSION; return (api.apiVersion == 17) ? 0 : 1; }"
+    $abiSrc = @"
+#include <cstddef>
+#include <cstdio>
+#include <cstring>
+#include <windows.h>
+#include "openmw_native_api.h"
+static_assert(OPENMW_NATIVE_API_VERSION == 17, "Expected SDK v17");
+static_assert(offsetof(OpenMWPluginAPI, ReadCoSaveRecord) > offsetof(OpenMWPluginAPI, SubmitAsyncTask), "ABI layout");
+struct DummyV { virtual ~DummyV() = default; virtual int Calc(int x) { return x + 10; } };
+using CalcFn = int(*)(DummyV*, int);
+static CalcFn g_origCalc = nullptr;
+static int DetourCalc(DummyV* s, int x) { return (g_origCalc ? g_origCalc(s, x) : 0) * 2; }
+int main() {
+    OpenMWPluginAPI api{}; api.apiVersion = OPENMW_NATIVE_API_VERSION;
+    if (api.apiVersion != 17) return 1;
+    DummyV obj; DummyV* volatile p = &obj;
+    if (p->Calc(5) != 15) return 2;
+    void** vt = *reinterpret_cast<void***>(&obj);
+    DWORD oldP = 0, tmp = 0;
+    if (!VirtualProtect(&vt[2], sizeof(void*), PAGE_EXECUTE_READWRITE, &oldP)) return 3;
+    g_origCalc = reinterpret_cast<CalcFn>(vt[2]); vt[2] = reinterpret_cast<void*>(&DetourCalc);
+    VirtualProtect(&vt[2], sizeof(void*), oldP, &tmp);
+    if (p->Calc(5) != 30) return 4;
+    VirtualProtect(&vt[2], sizeof(void*), PAGE_EXECUTE_READWRITE, &oldP);
+    vt[2] = reinterpret_cast<void*>(g_origCalc);
+    VirtualProtect(&vt[2], sizeof(void*), oldP, &tmp);
+    return (p->Calc(5) == 15) ? 0 : 5;
+}
+"@
     Set-Content "dist\_abi_test.cpp" $abiSrc -Encoding UTF8
     & x86_64-w64-mingw32-g++ -O2 -std=c++20 -Wall -Wextra -Werror -Isrc -static-libgcc -static-libstdc++ dist\_abi_test.cpp -o dist\_abi_test.exe; if ($LASTEXITCODE -ne 0) { exit 1 }
     & .\dist\_abi_test.exe; if ($LASTEXITCODE -ne 0) { exit 1 }
