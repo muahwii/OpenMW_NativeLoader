@@ -13,39 +13,66 @@ $src = @"
 #include <windows.h>
 #include <cstdio>
 #include <cstring>
-#include "openmw_native_api.h"
+#include "csse_common.h"
 
-static const OpenMWPluginAPI* g_api = nullptr;
+struct ${clean}State {
+    uint32_t hitsObserved;
+    double totalDamage;
+};
+
+static ${clean}State g_state{};
+
+static void OnCsseMessage(const CSSEMessage* msg) {
+    if (!msg || !csse::Runtime::Api()) return;
+    if (msg->type == CSSE_MSG_POST_LOAD) {
+        csse::Runtime::Api()->Log("[$clean] Received CSSE_MSG_POST_LOAD from %s", msg->sender ? msg->sender : "CSSE");
+    } else if (msg->type == CSSE_MSG_SAVE_GAME) {
+        csse::CoSave::WriteStruct("slot_auto", "CSSE", g_state);
+    } else if (msg->type == CSSE_MSG_LOAD_GAME) {
+        csse::CoSave::ReadStruct("slot_auto", "CSSE", g_state);
+    }
+}
+
+static void OnActorHitEvent(const CSSEGameEvent* ev) {
+    if (!ev) return;
+    g_state.hitsObserved++;
+    g_state.totalDamage += ev->value;
+}
 
 static void OnPluginCmd(const char* channel, const char* payload) {
-    if (!g_api) return;
-    int calls = (g_api->apiVersion >= 8 && g_api->IncrementPluginConfigInt)
-        ? g_api->IncrementPluginConfigInt("$clean", "cmdCount", 1, 0) : 0;
+    const auto* api = csse::Runtime::Api();
+    if (!api) return;
+    csse::Config cfg("$clean");
+    int calls = cfg.Increment("cmdCount", 1, 0);
     char reply[256]{};
-    snprintf(reply, sizeof(reply), "$clean#%d:%s", calls, payload ? payload : "ok");
-    if (g_api->Log) g_api->Log("[$clean] %s -> %s", channel ? channel : "", reply);
-    if (g_api->apiVersion >= 3 && g_api->SetSharedState) g_api->SetSharedState("${clean}_lastReply", reply);
-    if (g_api->apiVersion >= 5 && g_api->EmitLuaEvent) g_api->EmitLuaEvent("${clean}_event", reply);
+    snprintf(reply, sizeof(reply), "$clean#%d:%s (hits=%u)", calls, payload ? payload : "ok", g_state.hitsObserved);
+    if (api->Log) api->Log("[$clean] %s -> %s", channel ? channel : "", reply);
+    if (api->SetSharedState) api->SetSharedState("${clean}_lastReply", reply);
+    if (api->EmitLuaEvent) api->EmitLuaEvent("${clean}_event", reply);
 }
 
 static void NativeStatus(const char* arg, char* outBuf, size_t bufSize) {
-    int calls = (g_api && g_api->apiVersion >= 7 && g_api->GetPluginConfigInt)
-        ? g_api->GetPluginConfigInt("$clean", "cmdCount", 0) : 0;
-    snprintf(outBuf, bufSize, "$clean ready (calls=%d, arg=%s)", calls, arg ? arg : "");
+    csse::Config cfg("$clean");
+    int calls = cfg.GetInt("cmdCount", 0);
+    snprintf(outBuf, bufSize, "$clean ready (calls=%d, hits=%u, dmg=%.1f, arg=%s)",
+             calls, g_state.hitsObserved, g_state.totalDamage, arg ? arg : "");
 }
 
 extern "C" __declspec(dllexport) bool OpenMWPlugin_Init(const OpenMWPluginAPI* api) {
-    g_api = api;
-    if (!g_api || g_api->apiVersion < 14) return false;
-    if (g_api->RegisterCommandListener) g_api->RegisterCommandListener("$clean", OnPluginCmd);
-    if (g_api->RegisterNativeFunction) g_api->RegisterNativeFunction("${clean}_Status", NativeStatus);
-    if (g_api->Log) g_api->Log("[$clean] Initialized on SDK v%u", g_api->apiVersion);
+    if (!csse::Runtime::Bind(api, 18)) return false;
+    api->RegisterCommandListener("$clean", OnPluginCmd);
+    api->RegisterNativeFunction("${clean}_Status", NativeStatus);
+    csse::Runtime::OnMessage("$clean", OnCsseMessage);
+    csse::Runtime::OnGameEvent("OnActorHit", OnActorHitEvent);
+    csse::Runtime::ExposeInterface("CSSE.$clean.v1", &g_state);
+    if (api->Log) api->Log("[$clean] Initialized on CSSE SDK v%u", api->apiVersion);
     return true;
 }
 
 extern "C" __declspec(dllexport) void OpenMWPlugin_Shutdown() {
-    if (g_api && g_api->UnregisterCommandListener) g_api->UnregisterCommandListener("$clean");
-    g_api = nullptr;
+    if (const auto* api = csse::Runtime::Api(); api && api->UnregisterCommandListener) {
+        api->UnregisterCommandListener("$clean");
+    }
 }
 "@
 Set-Content -Path $cppPath -Value $src -Encoding UTF8
