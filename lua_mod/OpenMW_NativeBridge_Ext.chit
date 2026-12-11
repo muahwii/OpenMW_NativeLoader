@@ -10,7 +10,7 @@ cpp_native bridge_telemetry_hash(double fps):
 state hud_visible = false
 state fps_capped = false
 
-on key("Home"):
+on key("LeftBracket"):
     if hud_visible:
         hud_visible = false
         ui.clear("nl_fps")
@@ -18,9 +18,9 @@ on key("Home"):
         say "NativeLoader HUD hidden"
     else:
         hud_visible = true
-        say "NativeLoader HUD enabled (Home)"
+        say "NativeLoader HUD enabled ([)"
 
-on key("End"):
+on key("RightBracket"):
     if fps_capped:
         fps_capped = false
         native.cap_fps(0)
