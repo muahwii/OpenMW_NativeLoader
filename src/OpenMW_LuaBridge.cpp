@@ -140,9 +140,7 @@ static void SetClip(const std::string& s) {
 
 static void WriteState() {
     if (g_statePath.empty()) { return; }
-    static HANDLE s_hWriterMutex = CreateMutexA(nullptr, TRUE, "Local\\OpenMW_LuaBridge_Writer");
-    static bool s_isPrimary = (s_hWriterMutex && GetLastError() != ERROR_ALREADY_EXISTS);
-    if (!s_isPrimary && g_winW == 0 && g_winH == 0 && g_ramMB < 64) { return; } if (!g_hCmdMap) { g_hCmdMap = CreateFileMappingA(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, 1024, "Local\\OpenMW_NativeCmd"); if (g_hCmdMap) g_pCmdMap = (char*)MapViewOfFile(g_hCmdMap, FILE_MAP_ALL_ACCESS, 0, 0, 1024); } if (!g_hMap) { g_hMap = CreateFileMappingA(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, 4096, "Local\\OpenMW_NativeBridge"); if (g_hMap) g_pMap = (char*)MapViewOfFile(g_hMap, FILE_MAP_ALL_ACCESS, 0, 0, 4096); }
+    if (g_winW == 0 && g_winH == 0 && g_ramMB < 80) { return; } if (!g_hCmdMap) { g_hCmdMap = CreateFileMappingA(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, 1024, "Local\\OpenMW_NativeCmd"); if (g_hCmdMap) g_pCmdMap = (char*)MapViewOfFile(g_hCmdMap, FILE_MAP_ALL_ACCESS, 0, 0, 1024); } if (!g_hMap) { g_hMap = CreateFileMappingA(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, 4096, "Local\\OpenMW_NativeBridge"); if (g_hMap) g_pMap = (char*)MapViewOfFile(g_hMap, FILE_MAP_ALL_ACCESS, 0, 0, 4096); }
     char b[4096];
     snprintf(b, sizeof(b), "loaded=1\napiVersion=7\nexeBase=0x%llX\nreloadCount=%d\nclipboard=%s\nlastMem=%s\nlastScan=%s\nextCmdSeq=%u\nextCmd=%s\novToggle=%d\novRec=%d\novRecClear=%u\novX=%d\novY=%d\novColor=%s\novBanner=%s\nkeyMask=%u\nwinW=%d\nwinH=%d\nfocused=%d\nramMB=%u\ntargetFps=%d\nrealFps=%.1f\nframeMs=%.2f\nframes=%llu\nioResult=%s\nqpcUs=%llu\nmouseDx=%.1f\nmouseDy=%.1f\nmousePeakSpd=%.1f\n", (unsigned long long)(g_api ? g_api->exeBase : 0), g_reloads, Esc(GetClip()).c_str(), Esc(g_mem).c_str(), Esc(g_scan).c_str(), g_luaExtSeq, Esc(g_luaExtCmd).c_str(), g_ovToggle, g_ovRec, g_ovRecClear, g_ovX, g_ovY, Esc(g_ovColor).c_str(), Esc(g_ovBanner).c_str(), g_keyMask, g_winW, g_winH, g_focused, g_ramMB, g_targetFps, g_realFps, g_frameMs, (unsigned long long)g_frameCnt, Esc(g_ioResult).c_str(), (unsigned long long)g_qpcUs, g_lastMouseDx, g_lastMouseDy, g_peakMouseSpd); g_peakMouseSpd *= 0.65;
     if (!g_pPlugStateMap) { if (!g_hPlugStateMap) g_hPlugStateMap = OpenFileMappingA(FILE_MAP_READ, FALSE, "Local\\OpenMW_PluginState"); if (g_hPlugStateMap) g_pPlugStateMap = (const char*)MapViewOfFile(g_hPlugStateMap, FILE_MAP_READ, 0, 0, 4096); }
@@ -427,4 +425,5 @@ extern "C" __declspec(dllexport) void OpenMWPlugin_Shutdown() { g_run.store(fals
         g_rumbleActive = false;
     }
     if (g_pMap) { UnmapViewOfFile(g_pMap); g_pMap = nullptr; } if (g_hMap) { CloseHandle(g_hMap); g_hMap = nullptr; } if (g_pCmdMap) { UnmapViewOfFile(g_pCmdMap); g_pCmdMap = nullptr; } if (g_hCmdMap) { CloseHandle(g_hCmdMap); g_hCmdMap = nullptr; } }
+
 
