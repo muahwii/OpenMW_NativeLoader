@@ -1,0 +1,31 @@
+name: Release OpenMW_NativeLoader Win64
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build & Package OpenMW_NativeLoader
+        shell: pwsh
+        run: |
+          $tag = if ($env:GITHUB_REF_NAME -match '^v') { $env:GITHUB_REF_NAME.TrimStart('v') } else { '2.18.0' }
+          .\build.ps1 -BumpVersion $tag -Clean -Test -Package
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release/OpenMW_NativeLoader-v*-win64.zip
+            release/SHA256SUMS.txt
+          generate_release_notes: true
