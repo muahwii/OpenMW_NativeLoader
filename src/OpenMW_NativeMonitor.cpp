@@ -193,7 +193,7 @@ static std::string PromptInput(HANDLE hOut, const char* prompt) {
     return std::string(buf);
 }
 int main() {
-    SetConsoleTitleA("OpenMW_NativeLoader v2.18.0 - Live Inspector & Monitor");
+    SetConsoleTitleA("OpenMW_NativeLoader v2.19.0 - Live Inspector & Monitor");
     HANDLE hOut = GetStdHandle(STD_OUTPUT_HANDLE);
     CONSOLE_CURSOR_INFO ci{ 1, FALSE }; SetConsoleCursorInfo(hOut, &ci);
     system("cls");
@@ -275,11 +275,11 @@ int main() {
         if (viewMode == 1) {
             char hookStrip[256]{};
             snprintf(hookStrip, sizeof(hookStrip),
-                "[EngineHooks C-VM Telemetry] FPS: %s | Frame: %s ms | Lua pcalls: %s | Lua states: %s\n------------------------------------------------------------\n",
+                "[EngineHooks C-VM Telemetry] FPS: %s | Frame: %s ms | Lua pcalls: %s | States: %s | GC: %s KB\n------------------------------------------------------------\n",
                 GetKvVal(allKvRows, "hook.fps", "--").c_str(),
                 GetKvVal(allKvRows, "hook.frametime_ms", "--").c_str(),
                 GetKvVal(allKvRows, "hook.lua_pcalls", "0").c_str(),
-                GetKvVal(allKvRows, "hook.lua_states", "0").c_str());
+                GetKvVal(allKvRows, "hook.lua_states", "0").c_str(), GetKvVal(allKvRows, "hook.lua_mem_kb", "0").c_str());
             body += hookStrip;
             body += "[Bridge Telemetry]\n"; body += curB[0] ? curB : "(waiting for Local\\OpenMW_NativeBridge...)\n";
             char kvHdr[128]{}; snprintf(kvHdr, sizeof(kvHdr), "\n------------------------------------------------------------\n[Plugin State] (%zu active keys | %zu / 4096 B)\n", kvRows.size(), strlen(curS));
@@ -328,7 +328,7 @@ int main() {
 
         char frame[16384]{};
         snprintf(frame, sizeof(frame),
-            "=== OpenMW_NativeLoader v2.18.0 Inspector [%s] ===\n"
+            "=== OpenMW_NativeLoader v2.19.0 Inspector [%s] ===\n"
             "Views: [1] Overview  [2] PluginState KV  [3] Plugins/Cmd  [4] Event Ring  [5] Config & Log  (Active: [%d])\n"
             "========================================================================\n%s"
             "========================================================================\n"
