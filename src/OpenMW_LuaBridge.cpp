@@ -427,3 +427,5 @@ extern "C" __declspec(dllexport) void OpenMWPlugin_Shutdown() { g_run.store(fals
     if (g_pMap) { UnmapViewOfFile(g_pMap); g_pMap = nullptr; } if (g_hMap) { CloseHandle(g_hMap); g_hMap = nullptr; } if (g_pCmdMap) { UnmapViewOfFile(g_pCmdMap); g_pCmdMap = nullptr; } if (g_hCmdMap) { CloseHandle(g_hCmdMap); g_hCmdMap = nullptr; } }
 
 
+
+extern "C" BOOL WINAPI DllMain(HINSTANCE, DWORD r, LPVOID) { if (r == DLL_PROCESS_DETACH) { g_run.store(false); if (g_th.joinable()) g_th.detach(); } return TRUE; }

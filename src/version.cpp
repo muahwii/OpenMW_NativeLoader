@@ -463,11 +463,11 @@ static LONG WINAPI NativeUnhandledFilter(PEXCEPTION_POINTERS ep) {
     WriteRealtimeCrashReport("SEH", code, rip, ep ? ep->ContextRecord : nullptr);
     return EXCEPTION_CONTINUE_SEARCH;
 }
-static void NativeTerminateHandler() { if (g_detaching.load()) std::_Exit(0);
+static void NativeTerminateHandler() { typedef BOOLEAN (WINAPI *RtlShutdownFn)(); static auto pRtlShut = (RtlShutdownFn)(void*)GetProcAddress(GetModuleHandleA("ntdll.dll"), "RtlDllShutdownInProgress"); if (g_detaching.load() || (pRtlShut && pRtlShut())) std::_Exit(0);
     WriteRealtimeCrashReport("TERMINATE", 0xE06D7363, 0, nullptr);
     std::_Exit(3);
 }
-static void NativeSigAbrtHandler(int) { if (g_detaching.load()) std::_Exit(0);
+static void NativeSigAbrtHandler(int) { typedef BOOLEAN (WINAPI *RtlShutdownFn)(); static auto pRtlShut = (RtlShutdownFn)(void*)GetProcAddress(GetModuleHandleA("ntdll.dll"), "RtlDllShutdownInProgress"); if (g_detaching.load() || (pRtlShut && pRtlShut())) std::_Exit(0);
     WriteRealtimeCrashReport("SIGABRT", 0x40000015, 0, nullptr);
     std::_Exit(3);
 }
