@@ -1,4 +1,6 @@
-﻿#define NOVER
+﻿#include <csignal>
+#include <exception>
+#define NOVER
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <psapi.h>
@@ -401,6 +403,57 @@ static bool NativeGetLoadedPluginName(size_t index, char* outBuf, size_t bufSize
 }
 
 static std::string g_crashLogPath;
+static std::atomic<bool> g_crashReported{false};
+static void ResolveAddrModule(uintptr_t addr, char* outName, size_t nameSz, uintptr_t* outRva) {
+    HMODULE hMod = nullptr;
+    char modPath[MAX_PATH] = "unknown";
+    uintptr_t rva = addr;
+    if (addr && GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCSTR)addr, &hMod) && hMod) {
+        GetModuleFileNameA(hMod, modPath, MAX_PATH);
+        rva = addr - (uintptr_t)hMod;
+    }
+    const char* mname = strrchr(modPath, '\\') ? (strrchr(modPath, '\\') + 1) : modPath;
+    strncpy(outName, mname, nameSz - 1); outName[nameSz - 1] = 0;
+    if (outRva) *outRva = rva;
+}
+static void WriteRealtimeCrashReport(const char* kind, DWORD code, uintptr_t rip, PCONTEXT ctx) {
+    char mname[128]{}; uintptr_t rva = 0;
+    ResolveAddrModule(rip, mname, sizeof(mname), &rva);
+    void* frames[16]{};
+    USHORT nFrames = CaptureStackBackTrace(1, 16, frames, nullptr);
+    if (!rip && nFrames > 0) { rip = (uintptr_t)frames[0]; ResolveAddrModule(rip, mname, sizeof(mname), &rva); }
+    char rvaStr[32]{}; snprintf(rvaStr, sizeof(rvaStr), "0x%llX", (unsigned long long)rva);
+    NativeSetSharedState("lastFaultMod", mname);
+    NativeSetSharedState("lastFaultRva", rvaStr);
+    Log("[CSSE CrashGuard:%s] Caught 0x%08lX in %s (RVA 0x%llX)", kind, code, mname, (unsigned long long)rva);
+    if (!g_crashLogPath.empty()) {
+        if (FILE* cf = _fsopen(g_crashLogPath.c_str(), "a", _SH_DENYNO)) {
+            SYSTEMTIME st; GetLocalTime(&st);
+            fprintf(cf, "\n=== [CSSE CRASH GUARD:%s %04d-%02d-%02d %02d:%02d:%02d] Code=0x%08lX ===\n",
+                kind, st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond, code);
+            fprintf(cf, "Fault Module: %s | RIP=0x%llX | RVA=0x%llX\n", mname, (unsigned long long)rip, (unsigned long long)rva);
+            if (ctx) {
+                fprintf(cf, "RAX=0x%llX RBX=0x%llX RCX=0x%llX RDX=0x%llX RSP=0x%llX\n",
+                    (unsigned long long)ctx->Rax, (unsigned long long)ctx->Rbx,
+                    (unsigned long long)ctx->Rcx, (unsigned long long)ctx->Rdx,
+                    (unsigned long long)ctx->Rsp);
+            }
+            for (USHORT i = 0; i < nFrames; ++i) {
+                char fmod[128]{}; uintptr_t frva = 0;
+                ResolveAddrModule((uintptr_t)frames[i], fmod, sizeof(fmod), &frva);
+                fprintf(cf, "  #%02u: %s+0x%llX (0x%llX)\n", i, fmod, (unsigned long long)frva, (unsigned long long)(uintptr_t)frames[i]);
+            }
+            fflush(cf); fclose(cf);
+        }
+        if (!g_crashReported.exchange(true)) {
+            STARTUPINFOA si{}; si.cb = sizeof(si); PROCESS_INFORMATION pi{};
+            std::string cmd = "notepad.exe \"" + g_crashLogPath + "\"";
+            if (CreateProcessA(nullptr, const_cast<char*>(cmd.c_str()), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) {
+                CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+            }
+        }
+    }
+}
 static LONG CALLBACK NativeVehHandler(PEXCEPTION_POINTERS ep) {
     if (!ep || !ep->ExceptionRecord || !ep->ContextRecord) return EXCEPTION_CONTINUE_SEARCH;
     DWORD code = ep->ExceptionRecord->ExceptionCode;
@@ -408,36 +461,22 @@ static LONG CALLBACK NativeVehHandler(PEXCEPTION_POINTERS ep) {
         code != EXCEPTION_INT_DIVIDE_BY_ZERO && code != EXCEPTION_STACK_OVERFLOW) {
         return EXCEPTION_CONTINUE_SEARCH;
     }
-    uintptr_t rip = (uintptr_t)ep->ContextRecord->Rip;
-    HMODULE hMod = nullptr;
-    char modPath[MAX_PATH] = "unknown";
-    uintptr_t rva = rip;
-    if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCSTR)rip, &hMod) && hMod) {
-        GetModuleFileNameA(hMod, modPath, MAX_PATH);
-        rva = rip - (uintptr_t)hMod;
-    }
-    const char* mname = strrchr(modPath, '\\') ? (strrchr(modPath, '\\') + 1) : modPath;
-    void* frames[16]{};
-    USHORT nFrames = CaptureStackBackTrace(0, 16, frames, nullptr);
-    if (!g_crashLogPath.empty()) {
-        if (FILE* cf = _fsopen(g_crashLogPath.c_str(), "a", _SH_DENYNO)) {
-            SYSTEMTIME st; GetLocalTime(&st);
-            fprintf(cf, "\n=== [VEH CRASH GUARD %04d-%02d-%02d %02d:%02d:%02d] Code=0x%08lX ===\n",
-                st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond, code);
-            fprintf(cf, "Fault Module: %s | RIP=0x%llX | RVA=0x%llX\n", mname, (unsigned long long)rip, (unsigned long long)rva);
-            fprintf(cf, "RAX=0x%llX RBX=0x%llX RCX=0x%llX RDX=0x%llX RSP=0x%llX\n",
-                (unsigned long long)ep->ContextRecord->Rax, (unsigned long long)ep->ContextRecord->Rbx,
-                (unsigned long long)ep->ContextRecord->Rcx, (unsigned long long)ep->ContextRecord->Rdx,
-                (unsigned long long)ep->ContextRecord->Rsp);
-            for (USHORT i = 0; i < nFrames; ++i) fprintf(cf, "  #%02u: 0x%llX\n", i, (unsigned long long)(uintptr_t)frames[i]);
-            fclose(cf);
-        }
-    }
-    char rvaStr[32]{}; snprintf(rvaStr, sizeof(rvaStr), "0x%llX", (unsigned long long)rva);
-    NativeSetSharedState("lastFaultMod", mname);
-    NativeSetSharedState("lastFaultRva", rvaStr);
-    Log("[VEH CrashGuard] Caught 0x%08lX in %s (RVA 0x%llX)", code, mname, (unsigned long long)rva);
+    WriteRealtimeCrashReport("VEH", code, (uintptr_t)ep->ContextRecord->Rip, ep->ContextRecord);
     return EXCEPTION_CONTINUE_SEARCH;
+}
+static LONG WINAPI NativeUnhandledFilter(PEXCEPTION_POINTERS ep) {
+    DWORD code = (ep && ep->ExceptionRecord) ? ep->ExceptionRecord->ExceptionCode : 0xE0000001;
+    uintptr_t rip = (ep && ep->ContextRecord) ? (uintptr_t)ep->ContextRecord->Rip : 0;
+    WriteRealtimeCrashReport("SEH", code, rip, ep ? ep->ContextRecord : nullptr);
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+static void NativeTerminateHandler() {
+    WriteRealtimeCrashReport("TERMINATE", 0xE06D7363, 0, nullptr);
+    std::_Exit(3);
+}
+static void NativeSigAbrtHandler(int) {
+    WriteRealtimeCrashReport("SIGABRT", 0x40000015, 0, nullptr);
+    std::_Exit(3);
 }
 
 
@@ -1091,7 +1130,10 @@ static DWORD WINAPI Loader(LPVOID) {
         MoveFileA(g_crashLogPath.c_str(), prevLog.c_str());
         if (lastFault[0]) NativeSetSharedState("prevCrashInfo", lastFault);
     }
-    MODULEINFO mi0{}; if (GetModuleInformation(GetCurrentProcess(), GetModuleHandleA(nullptr), &mi0, sizeof(mi0)) && mi0.SizeOfImage < 8388608) return 0; AddVectoredExceptionHandler(1, NativeVehHandler); static HANDLE s_logMtx = CreateMutexA(nullptr, FALSE, "Local\\OpenMW_NativeLoader_LogMtx"); (void)s_logMtx; bool isFirst = (GetLastError() != ERROR_ALREADY_EXISTS); g_log = _fsopen((dir + "\\OpenMW_NativeLoader.log").c_str(), isFirst ? "w" : "a", _SH_DENYNO);
+    MODULEINFO mi0{}; if (GetModuleInformation(GetCurrentProcess(), GetModuleHandleA(nullptr), &mi0, sizeof(mi0)) && mi0.SizeOfImage < 8388608) return 0; AddVectoredExceptionHandler(1, NativeVehHandler);
+    SetUnhandledExceptionFilter(NativeUnhandledFilter);
+    std::set_terminate(NativeTerminateHandler);
+    std::signal(SIGABRT, NativeSigAbrtHandler); static HANDLE s_logMtx = CreateMutexA(nullptr, FALSE, "Local\\OpenMW_NativeLoader_LogMtx"); (void)s_logMtx; bool isFirst = (GetLastError() != ERROR_ALREADY_EXISTS); g_log = _fsopen((dir + "\\OpenMW_NativeLoader.log").c_str(), isFirst ? "w" : "a", _SH_DENYNO);
     MODULEINFO mi{};
     if (GetModuleInformation(GetCurrentProcess(), GetModuleHandleA(nullptr), &mi, sizeof(mi))) { g_base = (uintptr_t)mi.lpBaseOfDll; g_sz = mi.SizeOfImage; }
     Log("=== OpenMW Native Plugin Loader v0.3-wip (Hot-Reload) ===");
@@ -1155,6 +1197,6 @@ static DWORD WINAPI Loader(LPVOID) {
 }
 BOOL WINAPI DllMain(HINSTANCE hi, DWORD r, LPVOID) {
     if (r == DLL_PROCESS_ATTACH) { DisableThreadLibraryCalls(hi); InitVer(); CreateThread(nullptr, 0, Loader, nullptr, 0, nullptr); }
-    else if (r == DLL_PROCESS_DETACH) { g_alive.store(false); for (auto& p : g_plugs) UnloadShd(p); if (g_log) fclose(g_log); }
+    else if (r == DLL_PROCESS_DETACH) { g_alive.store(false); g_asyncCv.notify_all(); if (g_asyncWorker.joinable()) g_asyncWorker.detach(); for (auto& p : g_plugs) UnloadShd(p); if (g_log) fclose(g_log); }
     return TRUE;
 }
